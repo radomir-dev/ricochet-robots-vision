@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1017" />
+    <title>Ricochet Robots Vision</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Ricochet Robots Vision</h1>
+        <p class="hint">Photograph the board, drag the four corners onto it, and scan.</p>
+      </header>
+
+      <section class="panel">
+        <div class="actions">
+          <label class="button" for="photo-input">Take or choose a photo</label>
+          <input id="photo-input" type="file" accept="image/*" capture="environment" hidden />
+          <button id="scan" type="button" disabled>Scan board</button>
+        </div>
+        <p id="scan-status" class="status"></p>
+        <canvas id="photo" class="photo" hidden></canvas>
+      </section>
+
+      <section class="panel" id="board-step" hidden>
+        <div class="board-row">
+          <canvas id="board"></canvas>
+          <div class="controls">
+            <p class="label">Target robot</p>
+            <div id="colors" class="colors"></div>
+            <p class="hint">Click a cell to place the target, then solve.</p>
+            <button id="solve" type="button" disabled>Find shortest path</button>
+            <p id="solve-status" class="status"></p>
+            <p class="label">Rectified board</p>
+            <canvas id="flat" class="flat"></canvas>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
