@@ -230,9 +230,9 @@ export class RobotPicker {
       const cx = (gx(i) + gx(i + 1)) / 2;
       const cy = (gy(i) + gy(i + 1)) / 2;
       for (const [text, px, py] of [[String(i), cx, cell * 0.22], [String(i), cell * 0.22, cy]] as const) {
-        ctx.fillStyle = "rgba(248, 250, 252, 0.75)";
-        ctx.fillRect(px - cell * 0.16, py - cell * 0.14, cell * 0.32, cell * 0.28);
-        ctx.fillStyle = "#0f172a";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+        ctx.fillRect(px - cell * 0.17, py - cell * 0.15, cell * 0.34, cell * 0.3);
+        ctx.fillStyle = "#e2e8f0";
         ctx.fillText(text, px, py);
       }
     }
