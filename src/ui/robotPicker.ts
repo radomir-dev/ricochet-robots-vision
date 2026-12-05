@@ -26,6 +26,8 @@ export class RobotPicker {
   private showPhoto = true;
   private image: ImageData | null = null;
   private drag: RobotColor | null = null;
+  private downCell: Cell | null = null;
+  private moved = false;
   private readonly listeners = new AbortController();
   private parked = {} as Record<RobotColor, Cell>;
 
@@ -33,6 +35,7 @@ export class RobotPicker {
     private readonly canvas: HTMLCanvasElement,
     private readonly onDrag: () => void,
     private readonly onPickUp?: () => void,
+    private readonly onCenterClick?: () => void,
   ) {
     const { signal } = this.listeners;
     canvas.addEventListener("pointerdown", (event) => this.onDown(event), { signal });
@@ -48,6 +51,11 @@ export class RobotPicker {
 
   setMirrors(mirrors: Array<{ x: number; y: number; left: boolean; colour: RobotColor }> | null | undefined): void {
     this.mirrors = Array.isArray(mirrors) ? mirrors : [];
+    this.render();
+  }
+
+  setCenterSymbol(symbol: CenterSymbol | null): void {
+    this.symbol = symbol;
     this.render();
   }
 
@@ -305,6 +313,10 @@ export class RobotPicker {
   private onDown(event: PointerEvent): void {
     const cell = this.canvas.width / SIZE;
     const point = this.toCanvas(event);
+    const x = Math.min(SIZE - 1, Math.max(0, Math.floor(point.x / cell)));
+    const y = Math.min(SIZE - 1, Math.max(0, Math.floor(point.y / cell)));
+    this.downCell = { x, y };
+    this.moved = false;
     let nearest: RobotColor | null = null;
     let best = cell * 0.9;
 
@@ -332,6 +344,7 @@ export class RobotPicker {
   }
 
   private onMove(event: PointerEvent): void {
+    this.moved = true;
     if (!this.drag) return;
     const point = this.toCanvas(event);
     const cell = this.canvas.width / SIZE;
@@ -343,9 +356,16 @@ export class RobotPicker {
   }
 
   private onUp(): void {
-    if (!this.drag) return;
-    this.drag = null;
-    this.onDrag();
+    if (this.drag) {
+      this.drag = null;
+      this.onDrag();
+      return;
+    }
+    const cell = this.downCell;
+    this.downCell = null;
+    if (this.moved || !cell) return;
+    const inCentre = (cell.x === 7 || cell.x === 8) && (cell.y === 7 || cell.y === 8);
+    if (inCentre) this.onCenterClick?.();
   }
 
   private cellCenter(position: Cell | null | undefined): { x: number; y: number } {

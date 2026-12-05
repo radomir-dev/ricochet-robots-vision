@@ -1,9 +1,11 @@
 import "./styles.css";
 import "./review.css";
-import type { Board, Cell, RobotColor } from "./solver/boardState";
+import type { Board, Cell, RobotColor, TargetColor } from "./solver/boardState";
 import type { CenterSymbol } from "./cv/centerSymbol";
 import type { Point } from "./cv/homography";
 import type { Quarter } from "./cv/quarters";
+import { locateTarget, type BoardTarget } from "./cv/shareLink";
+import type { TargetShape } from "./cv/quarterTargets";
 import { robotCount } from "./ui/boardPreview";
 import { CornerPicker } from "./ui/cornerPicker";
 import { RobotPicker } from "./ui/robotPicker";
@@ -14,6 +16,8 @@ interface Sample {
   created?: string;
 }
 
+type CenterOverride = { colour: TargetColor | "any"; shape: TargetShape | "vortex" };
+
 interface Note {
   note: string;
   updatedAt?: string;
@@ -22,6 +26,7 @@ interface Note {
   corners: Point[] | null;
   robots?: Board["robots"] | null;
   detected?: { corners: Point[] | null; robots: Board["robots"] | null } | null;
+  center?: CenterOverride | null;
 }
 
 interface Target {
@@ -70,6 +75,12 @@ const cameraCancel = required<HTMLButtonElement>("#camera-cancel");
 const playback = required<HTMLDivElement>("#playback");
 const solving = required<HTMLSpanElement>("#solving");
 const boardCover = required<HTMLDivElement>("#board-cover");
+const recoverBar = required<HTMLDivElement>("#recover");
+const recoverText = required<HTMLSpanElement>("#recover-text");
+const recoverSkip = required<HTMLButtonElement>("#recover-skip");
+const recoverReload = required<HTMLButtonElement>("#recover-reload");
+const symbolPopup = required<HTMLDivElement>("#symbol-popup");
+const symbolGrid = required<HTMLDivElement>("#symbol-grid");
 const prevState = required<HTMLSpanElement>("#prev-state");
 const nextState = required<HTMLSpanElement>("#next-state");
 
@@ -88,6 +99,7 @@ const robotPicker = new RobotPicker(
     player.stop();
     robotPicker.setRobotsOnly(robots);
   },
+  () => openSymbolPopup(),
 );
 
 const player = new SolutionPlayer(playback, robotPicker, () => robots);
@@ -114,13 +126,15 @@ function emptyRobots(): Board["robots"] {
   return { red: null, yellow: null, green: null, blue: null, black: null };
 }
 
+const API_TIMEOUT = 30_000;
+
 async function api<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(
-    path,
-    body === undefined
-      ? undefined
-      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
-  );
+  const response = await fetch(path, {
+    ...(body === undefined
+      ? {}
+      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(API_TIMEOUT),
+  });
   if (!response.ok) throw new Error(await response.text());
   return response.json() as Promise<T>;
 }
@@ -140,6 +154,7 @@ function show(index: number): void {
   current = Math.min(Math.max(index, 0), samples.length - 1);
   const sample = samples[current];
   const entry = notes[sample.file];
+  centerOverride = entry?.center ?? null;
 
   nameLabel.textContent = sample.file + (sample.created ? ` · ${sample.created.slice(0, 10)}` : "");
   counter.textContent = `${current + 1} / ${samples.length}`;
@@ -173,6 +188,11 @@ function show(index: number): void {
   const readyNow = imageCache.has(sample.file) && scanCache.has(scanKey(sample.file, corners));
   if (!readyNow) boardCover.hidden = false;
 
+  window.clearTimeout(recoverTimer);
+  recoverTimer = window.setTimeout(() => {
+    if (token === loadToken) showRecovery("Reading this board is taking unusually long.");
+  }, 20_000);
+
   loadImage(sample.file)
     .then((image) => {
       if (token !== loadToken) return;
@@ -182,11 +202,12 @@ function show(index: number): void {
       void rescan(corners ? picker.corners : null);
     })
     .catch(() => {
-      if (token === loadToken) {
-        nameLabel.textContent = `${sample.file} — failed to load`;
-        setSolving(false);
-        boardCover.hidden = true;
-      }
+      if (token !== loadToken) return;
+      nameLabel.textContent = `${sample.file} — photo is missing`;
+      recognizedLabel.textContent = "This photo is no longer on disk.";
+      setSolving(false);
+      boardCover.hidden = true;
+      showRecovery(`${sample.file} could not be loaded.`);
     });
 }
 
@@ -273,6 +294,7 @@ async function rescan(corners?: Point[] | null): Promise<void> {
     recognizedLabel.textContent = `Recognition failed: ${String(error)}`;
     setSolving(false);
     boardCover.hidden = true;
+    showRecovery(`Recognition failed: ${String(error)}`);
   }
 }
 
@@ -284,15 +306,17 @@ async function paint(): Promise<void> {
     robots,
   };
   const image = await warpedImage(scan.warped);
-  robotPicker.setRobots(image, board, scan.grid, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
+  const symbol = overrideSymbol(scan.centerSymbol);
+  robotPicker.setRobots(image, board, scan.grid, symbol, scan.quarters as unknown as Quarter[]);
   robotPicker.setMirrors(scan.mirrors);
   syncTarget();
 
   const labels = scan.quarters.map((q) => q.id).join(" · ");
-  const symbol = scan.centerSymbol;
   const symbolLabel = !symbol
     ? "none"
-    : `${symbol.shape === "vortex" ? "vortex" : `${symbol.color} ${symbol.shape}`} @ (${symbol.cell.x},${symbol.cell.y})`;
+    : `${
+        symbol.shape === "vortex" ? "vortex" : `${symbol.color} ${SHAPE_NAME[symbol.shape]}`
+      } @ (${symbol.cell.x},${symbol.cell.y})`;
   const off = Math.max(Math.abs(scan.centerOffset.x), Math.abs(scan.centerOffset.y));
   const warning = off > 0.5 ? ` · ⚠ centre block off by ${off.toFixed(1)} cells — corners likely wrong` : "";
   const missing = 5 - robotCount(board);
@@ -302,6 +326,7 @@ async function paint(): Promise<void> {
   await resolve();
   setSolving(false);
   boardCover.hidden = true;
+  hideRecovery();
   warmAround();
 }
 
@@ -352,7 +377,7 @@ async function warm(file: string): Promise<void> {
     await warpedImage(cached.warped);
     const saved = notes[file]?.robots;
     const positions = saved ? { ...cached.board.robots, ...saved } : cached.board.robots;
-    const target = cached.targets[cached.chosen];
+    const target = targetFor(cached, notes[file]?.center ?? null);
     if (target) await solveCached(cached, positions, target);
     prefetchState.set(key, "ready");
   } catch {
@@ -363,7 +388,7 @@ async function warm(file: string): Promise<void> {
 
 async function resolve(): Promise<void> {
   if (!scan) return;
-  const target = scan.targets[scan.chosen] ?? scan.targets[0];
+  const target = targetFor(scan, centerOverride);
   if (!target) return;
   setSolving(true);
   try {
@@ -422,6 +447,7 @@ async function save(): Promise<void> {
     verified: verifiedInput.checked,
     corners: picker ? picker.corners.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })) : null,
     robots: detectedRobots && !sameRobots(robots, detectedRobots) ? { ...robots } : null,
+    center: centerOverride,
     detected: {
       corners: scan ? scan.corners.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })) : null,
       robots: detectedRobots,
@@ -437,6 +463,135 @@ async function save(): Promise<void> {
     saveStatus.textContent = `Save failed: ${String(error)}`;
   }
 }
+
+let recoverTimer: number | undefined;
+
+function showRecovery(message: string, skip = true): void {
+  window.clearTimeout(recoverTimer);
+  recoverText.textContent = message;
+  recoverSkip.hidden = !skip;
+  recoverBar.hidden = false;
+}
+
+function hideRecovery(): void {
+  window.clearTimeout(recoverTimer);
+  recoverBar.hidden = true;
+}
+
+recoverReload.addEventListener("click", () => location.reload());
+recoverSkip.addEventListener("click", () => {
+  hideRecovery();
+  if (samples.length > 1) {
+    samples.splice(current, 1);
+    show(Math.min(current, samples.length - 1));
+  } else {
+    showRecovery("No photos left in this list.", false);
+  }
+});
+
+window.addEventListener("unhandledrejection", (event) => {
+  showRecovery(`Unexpected error: ${String(event.reason)}`, false);
+});
+window.addEventListener("error", (event) => {
+  showRecovery(`Unexpected error: ${event.message}`, false);
+});
+
+let centerOverride: CenterOverride | null = null;
+
+const SYMBOL_GLYPH: Record<TargetShape | "vortex", string> = {
+  circle: "●",
+  triangle: "▲",
+  square: "■",
+  hex: "⬢",
+  vortex: "◉",
+};
+
+const SYMBOL_SHAPE: Record<TargetShape | "vortex", CenterSymbol["shape"]> = {
+  circle: "planet",
+  triangle: "triangle",
+  square: "moon",
+  hex: "star",
+  vortex: "vortex",
+};
+
+const SHAPE_NAME: Record<CenterSymbol["shape"], TargetShape | "vortex"> = {
+  planet: "circle",
+  triangle: "triangle",
+  moon: "square",
+  star: "hex",
+  vortex: "vortex",
+};
+
+const SYMBOL_COLOURS: Array<{ key: TargetColor; css: string }> = [
+  { key: "red", css: "#ef4444" },
+  { key: "yellow", css: "#eab308" },
+  { key: "green", css: "#22c55e" },
+  { key: "blue", css: "#3b82f6" },
+];
+
+function targetFor(source: Scan, override: CenterOverride | null): BoardTarget | undefined {
+  if (!override) return source.targets[source.chosen] ?? source.targets[0];
+  const found = locateTarget(source.quarters as unknown as Quarter[], override.colour, override.shape);
+  if (!found) return undefined;
+  return source.targets.find((t) => t.cell.x === found.cell.x && t.cell.y === found.cell.y) ?? found;
+}
+
+function overrideSymbol(base: CenterSymbol | null): CenterSymbol | null {
+  if (!centerOverride) return base;
+  return {
+    color: centerOverride.colour === "any" ? "vortex" : centerOverride.colour,
+    shape: SYMBOL_SHAPE[centerOverride.shape],
+    cell: base?.cell ?? { x: 7, y: 7 },
+  };
+}
+
+function chooseSymbol(next: CenterOverride): void {
+  centerOverride = next;
+  symbolPopup.hidden = true;
+  unverify();
+  void paint();
+  scheduleSave();
+}
+
+function openSymbolPopup(): void {
+  const rect = flatCanvas.getBoundingClientRect();
+  symbolPopup.style.left = `${Math.round(rect.left + rect.width / 2 - 90)}px`;
+  symbolPopup.style.top = `${Math.round(rect.top + rect.height / 2 - 90)}px`;
+  symbolPopup.hidden = false;
+}
+
+function buildSymbolGrid(): void {
+  for (const colour of SYMBOL_COLOURS) {
+    for (const shape of ["circle", "triangle", "square", "hex"] as TargetShape[]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "symbol-option";
+      button.dataset.colour = colour.key;
+      button.dataset.shape = shape;
+      button.textContent = SYMBOL_GLYPH[shape];
+      button.style.color = colour.css;
+      button.addEventListener("click", () => chooseSymbol({ colour: colour.key, shape }));
+      symbolGrid.append(button);
+    }
+  }
+  const vortex = document.createElement("button");
+  vortex.type = "button";
+  vortex.className = "symbol-option";
+  vortex.dataset.shape = "vortex";
+  vortex.textContent = `${SYMBOL_GLYPH.vortex} vortex`;
+  vortex.addEventListener("click", () => chooseSymbol({ colour: "any", shape: "vortex" }));
+  symbolGrid.append(vortex);
+}
+
+buildSymbolGrid();
+
+document.addEventListener("pointerdown", (event) => {
+  if (symbolPopup.hidden) return;
+  if (!symbolPopup.contains(event.target as Node)) symbolPopup.hidden = true;
+});
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") symbolPopup.hidden = true;
+});
 
 async function go(step: number): Promise<void> {
   if (dirty) await save();
@@ -607,7 +762,7 @@ function syncTarget(): void {
     scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })),
     true,
   );
-  const target = scan.targets[scan.chosen];
+  const target = targetFor(scan, centerOverride);
   robotPicker.setTarget(target?.cell ?? null, target?.colour ?? "any");
 }
 
