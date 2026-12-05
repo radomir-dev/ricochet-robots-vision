@@ -19,6 +19,8 @@
           <label class="toggle"><input id="show-photo" type="checkbox" checked /> Show photo</label>
           <label class="toggle"><input id="remove" type="checkbox" /> Remove</label>
           <label class="toggle"><input id="verified" type="checkbox" /> Verified</label>
+          <select id="target" title="Target"></select>
+          <a id="solver-link" class="solver-link" href="#" target="_blank" rel="noopener" hidden>Open in solver ↗</a>
           <button id="prev" type="button">← Prev</button>
           <span id="counter" class="counter">–</span>
           <button id="next" type="button">Next →</button>
@@ -37,11 +39,6 @@
             <canvas id="flat" class="flat"></canvas>
           </div>
           <p id="recognized" class="hint"></p>
-          <p class="hint">
-            Target
-            <select id="target"></select>
-            <a id="solver-link" class="solver-link" href="#" target="_blank" rel="noopener" hidden>Open in solver ↗</a>
-          </p>
         </div>
       </section>
     </main>
