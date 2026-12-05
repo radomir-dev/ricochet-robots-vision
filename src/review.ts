@@ -60,6 +60,7 @@ const verifiedInput = required<HTMLInputElement>("#verified");
 const coordsInput = required<HTMLInputElement>("#coords");
 const solverAnchor = required<HTMLAnchorElement>("#solver-link");
 const fileInput = required<HTMLInputElement>("#file-input");
+const pickPasteButton = required<HTMLButtonElement>("#pick-paste");
 const pickLinkButton = required<HTMLButtonElement>("#pick-link");
 const pickCameraButton = required<HTMLButtonElement>("#pick-camera");
 const cameraDialog = required<HTMLDialogElement>("#camera");
@@ -521,6 +522,31 @@ pickLinkButton.addEventListener("click", () => {
     .catch((error: Error) => {
       saveStatus.textContent = "Link failed";
       console.error(error);
+    });
+});
+
+pickPasteButton.addEventListener("click", () => {
+  const clipboard = navigator.clipboard as Clipboard & { read?: () => Promise<ClipboardItem[]> };
+  if (!clipboard.read) {
+    saveStatus.textContent = "Press Ctrl+V to paste";
+    return;
+  }
+  saveStatus.textContent = "Reading the clipboard…";
+  void clipboard
+    .read()
+    .then(async (items) => {
+      for (const item of items) {
+        const type = item.types.find((candidate) => candidate.startsWith("image/"));
+        if (!type) continue;
+        const blob = await item.getType(type);
+        saveStatus.textContent = "";
+        await addImage(blob);
+        return;
+      }
+      saveStatus.textContent = "No image in the clipboard";
+    })
+    .catch(() => {
+      saveStatus.textContent = "Press Ctrl+V to paste";
     });
 });
 
