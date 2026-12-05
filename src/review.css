@@ -76,8 +76,6 @@ main.review {
   list-style: none;
   columns: 3;
   column-gap: 18px;
-  max-height: 18vh;
-  overflow: auto;
 }
 
 .steps li {
@@ -248,7 +246,6 @@ main.review {
 
   .steps {
     columns: 2;
-    max-height: 24vh;
   }
 }
 
