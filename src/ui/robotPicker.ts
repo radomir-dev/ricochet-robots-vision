@@ -13,6 +13,7 @@ export class RobotPicker {
   private grid: GridLines | null = null;
   private symbol: CenterSymbol | null = null;
   private target: { x: number; y: number } | null = null;
+  private targetColour: RobotColor | "any" = "any";
   private quarters: readonly Quarter[] | null = null;
   private showPhoto = true;
   private image: ImageData | null = null;
@@ -64,8 +65,9 @@ export class RobotPicker {
     this.render();
   }
 
-  setTarget(cell: { x: number; y: number } | null): void {
+  setTarget(cell: { x: number; y: number } | null, colour: RobotColor | "any" = "any"): void {
     this.target = cell;
+    this.targetColour = colour;
     this.render();
   }
 
@@ -106,16 +108,6 @@ export class RobotPicker {
         skipCenterCross: true,
       });
     }
-    if (this.target) {
-      const x0 = gx(this.target.x);
-      const x1 = gx(this.target.x + 1);
-      const y0 = gy(this.target.y);
-      const y1 = gy(this.target.y + 1);
-      ctx.strokeStyle = "#f472b6";
-      ctx.lineWidth = Math.max(2, cell * 0.09);
-      ctx.strokeRect(x0 + 2, y0 + 2, x1 - x0 - 4, y1 - y0 - 4);
-    }
-
     ctx.globalAlpha = 0.85;
     const block = { x0: gx(7), y0: gy(7), x1: gx(9), y1: gy(9) };
     drawCenterSymbol(ctx, this.symbol, block, ROBOT_COLORS_CSS);
@@ -159,6 +151,19 @@ export class RobotPicker {
       ctx.setLineDash(placed ? [] : [cell * 0.12, cell * 0.1]);
       ctx.stroke();
       ctx.setLineDash([]);
+    }
+
+    if (this.target) {
+      const x0 = gx(this.target.x);
+      const x1 = gx(this.target.x + 1);
+      const y0 = gy(this.target.y);
+      const y1 = gy(this.target.y + 1);
+      const colour = this.targetColour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[this.targetColour];
+      ctx.lineWidth = Math.max(3, cell * 0.11);
+      ctx.strokeStyle = "#0f172a";
+      ctx.strokeRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2);
+      ctx.strokeStyle = colour;
+      ctx.strokeRect(x0 + 4, y0 + 4, x1 - x0 - 8, y1 - y0 - 8);
     }
   }
 
