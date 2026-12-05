@@ -4,9 +4,10 @@ import type { Board, Cell, RobotColor } from "./solver/boardState";
 import type { CenterSymbol } from "./cv/centerSymbol";
 import type { Point } from "./cv/homography";
 import type { Quarter } from "./cv/quarters";
-import { ROBOT_COLORS_CSS, robotCount } from "./ui/boardPreview";
+import { robotCount } from "./ui/boardPreview";
 import { CornerPicker } from "./ui/cornerPicker";
 import { RobotPicker } from "./ui/robotPicker";
+import { SolutionPlayer, type Solution } from "./ui/solutionPlayer";
 
 interface Sample {
   file: string;
@@ -27,19 +28,6 @@ interface Target {
   label: string;
   cell: Cell;
   colour: RobotColor | "any";
-}
-
-interface MoveStep {
-  robot: number;
-  direction: string;
-  robots: Array<Cell | null>;
-  path?: Cell[];
-}
-
-interface Solution {
-  moves: number;
-  visitedStates: number;
-  steps?: MoveStep[];
 }
 
 interface Scan {
@@ -80,22 +68,18 @@ const cameraVideo = required<HTMLVideoElement>("#camera-video");
 const cameraShot = required<HTMLButtonElement>("#camera-shot");
 const cameraCancel = required<HTMLButtonElement>("#camera-cancel");
 const playback = required<HTMLDivElement>("#playback");
-const playButton = required<HTMLButtonElement>("#play");
-const resetButton = required<HTMLButtonElement>("#step-reset");
-const stepPrev = required<HTMLButtonElement>("#step-prev");
-const stepNext = required<HTMLButtonElement>("#step-next");
-const stepLabel = required<HTMLSpanElement>("#step-label");
-const stepList = required<HTMLOListElement>("#steps");
 
 const robotPicker = new RobotPicker(flatCanvas, () => {
   unverify();
   const picked = robotPicker.getRobots();
-  stopPlayback();
+  player.stop();
   robots = picked;
   robotPicker.setRobotsOnly(picked);
   void resolve();
   scheduleSave();
 });
+
+const player = new SolutionPlayer(playback, robotPicker, () => robots);
 
 let samples: Sample[] = [];
 let notes: Record<string, Note> = {};
@@ -236,7 +220,8 @@ async function resolve(): Promise<void> {
     });
     solverAnchor.hidden = !result.link;
     if (result.link) solverAnchor.href = result.link;
-    setSolution(result.solution);
+    player.setSolution(result.solution ?? null);
+    playback.hidden = !player.visible;
   } catch (error) {
     console.error(error);
   }
@@ -265,170 +250,6 @@ function warpedImage(source: string): Promise<ImageData> {
     image.src = source;
   });
 }
-
-const ROBOT_ORDER: RobotColor[] = ["black", "red", "green", "yellow", "blue"];
-const ARROWS: Record<string, string> = { N: "↑", E: "→", S: "↓", W: "←" };
-
-let steps: MoveStep[] = [];
-let stepIndex = 0;
-let playing = false;
-let animation = 0;
-let animationToken = 0;
-
-function setSolution(solution: Solution | null): void {
-  stopPlayback();
-  steps = solution?.steps ?? [];
-  playback.hidden = steps.length === 0;
-  stepList.replaceChildren();
-  steps.forEach((step, index) => {
-    const colour = ROBOT_ORDER[step.robot];
-    const item = document.createElement("li");
-    const swatch = document.createElement("span");
-    swatch.className = "move-swatch";
-    swatch.style.background = ROBOT_COLORS_CSS[colour];
-    const name = document.createElement("span");
-    name.className = "move-colour";
-    if (colour !== "black") name.style.color = ROBOT_COLORS_CSS[colour];
-    name.textContent = colour;
-    const arrow = document.createElement("span");
-    arrow.className = "move-arrow";
-    if (colour !== "black") arrow.style.color = ROBOT_COLORS_CSS[colour];
-    arrow.textContent = ARROWS[step.direction] ?? step.direction;
-    item.append(`${index + 1}. `, swatch, name, " ", arrow);
-    item.addEventListener("click", () => {
-      stopPlayback();
-      void goTo(index + 1, false);
-    });
-    stepList.append(item);
-  });
-  renderStep(0);
-}
-
-function positionsAt(index: number): Board["robots"] {
-  const source = index === 0 ? startRobots() : steps[index - 1]?.robots;
-  const out = emptyRobots();
-  if (!source) return out;
-  ROBOT_ORDER.forEach((colour, i) => {
-    const cell = source[i];
-    out[colour] = cell ? { x: cell.x, y: cell.y } : null;
-  });
-  return out;
-}
-
-function startRobots(): Array<Cell | null> {
-  return ROBOT_ORDER.map((colour) => robots[colour]);
-}
-
-function commit(index: number): void {
-  stepIndex = Math.min(Math.max(index, 0), steps.length);
-  stepLabel.textContent = `${stepIndex} / ${steps.length}`;
-  Array.from(stepList.children).forEach((item, i) => item.classList.toggle("active", i === stepIndex - 1));
-  const active = stepList.children[stepIndex - 1] as HTMLElement | undefined;
-  active?.scrollIntoView({ block: "nearest" });
-}
-
-function renderStep(index: number): void {
-  commit(index);
-  robotPicker.setMoving(null);
-  robotPicker.setRobotsOnly(positionsAt(stepIndex));
-}
-
-function cancelAnimation(): void {
-  animationToken++;
-  if (animation) cancelAnimationFrame(animation);
-  animation = 0;
-  robotPicker.setMoving(null);
-  robotPicker.setRobotsOnly(positionsAt(stepIndex));
-}
-
-function stopPlayback(): void {
-  playing = false;
-  playButton.textContent = "▶";
-  cancelAnimation();
-}
-
-async function goTo(index: number, animate: boolean): Promise<void> {
-  cancelAnimation();
-  const to = Math.min(Math.max(index, 0), steps.length);
-  if (to === stepIndex) return;
-  const from = stepIndex;
-  commit(to);
-  if (!animate || Math.abs(to - from) !== 1) {
-    robotPicker.setRobotsOnly(positionsAt(to));
-    return;
-  }
-  await animateStep(Math.max(to, from), animationToken);
-}
-
-function animateStep(index: number, token: number): Promise<void> {
-  const step = steps[index - 1];
-  const colour = ROBOT_ORDER[step.robot];
-  const before = positionsAt(index - 1);
-  const after = positionsAt(index);
-  const start = before[colour];
-  const reported = Array.isArray(step.path) ? step.path.filter((cell) => cell && typeof cell.x === "number") : [];
-  const path = reported.length > 1 ? reported : start && after[colour] ? [start, after[colour] as Cell] : null;
-
-  if (!start || !path) {
-    robotPicker.setRobotsOnly(after);
-    return Promise.resolve();
-  }
-
-  const segments = path.length - 1;
-  const duration = Math.max(220, 90 * segments);
-  return new Promise((done) => {
-    const started = performance.now();
-    const frame = (now: number): void => {
-      if (token !== animationToken) return done();
-      const progress = Math.min(1, (now - started) / duration);
-      const position = progress * segments;
-      const segment = Math.min(segments - 1, Math.floor(position));
-      const local = position - segment;
-      robotPicker.setRobotsOnly(before);
-      robotPicker.setMoving({ colour, from: path[segment], to: path[segment + 1], t: local });
-      if (progress < 1) {
-        animation = requestAnimationFrame(frame);
-        return;
-      }
-      robotPicker.setMoving(null);
-      robotPicker.setRobotsOnly(after);
-      done();
-    };
-    animation = requestAnimationFrame(frame);
-  });
-}
-
-async function play(): Promise<void> {
-  if (!steps.length) return;
-  if (stepIndex >= steps.length) renderStep(0);
-  playing = true;
-  playButton.textContent = "⏸";
-  while (playing && stepIndex < steps.length) {
-    commit(stepIndex + 1);
-    await animateStep(stepIndex, animationToken);
-  }
-  stopPlayback();
-}
-
-playButton.addEventListener("click", () => {
-  if (playing) stopPlayback();
-  else void play();
-});
-
-stepPrev.addEventListener("click", () => {
-  stopPlayback();
-  void goTo(stepIndex - 1, false);
-});
-
-stepNext.addEventListener("click", () => {
-  stopPlayback();
-  void goTo(stepIndex + 1, true);
-});
-
-resetButton.addEventListener("click", () => {
-  stopPlayback();
-  renderStep(0);
-});
 
 function onCornersMoved(): void {
   unverify();

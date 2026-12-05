@@ -1,0 +1,215 @@
+import type { Board, Cell, RobotColor } from "../solver/boardState";
+import { ROBOT_COLORS_CSS } from "./boardPreview";
+
+export interface MoveStep {
+  robot: number;
+  direction: string;
+  robots: Array<Cell | null>;
+  path?: Cell[];
+}
+
+export interface Solution {
+  moves: number;
+  steps?: MoveStep[];
+}
+
+export interface RobotSurface {
+  setRobotsOnly(robots: Board["robots"]): void;
+  setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void;
+}
+
+const ROBOT_ORDER: RobotColor[] = ["black", "red", "green", "yellow", "blue"];
+const ARROWS: Record<string, string> = { N: "↑", E: "→", S: "↓", W: "←" };
+
+function element<T extends Element>(root: ParentNode, selector: string): T {
+  const found = root.querySelector<T>(selector);
+  if (!found) throw new Error(`${selector} is missing`);
+  return found;
+}
+
+function emptyRobots(): Board["robots"] {
+  return { red: null, yellow: null, green: null, blue: null, black: null };
+}
+
+/**
+ * Drives the move list and the animation for one board. It only needs the
+ * positions the solver reports after each move, so no search happens here.
+ */
+export class SolutionPlayer {
+  private readonly buttons: { play: HTMLButtonElement; prev: HTMLButtonElement; next: HTMLButtonElement; reset: HTMLButtonElement };
+  private readonly label: HTMLSpanElement;
+  private readonly list: HTMLOListElement;
+  private steps: MoveStep[] = [];
+  private index = 0;
+  private playing = false;
+  private animation = 0;
+  private token = 0;
+
+  constructor(
+    root: HTMLElement,
+    private readonly surface: RobotSurface,
+    private readonly start: () => Board["robots"],
+  ) {
+    this.buttons = {
+      play: element(root, ".player-play"),
+      prev: element(root, ".player-prev"),
+      next: element(root, ".player-next"),
+      reset: element(root, ".player-reset"),
+    };
+    this.label = element(root, ".player-count");
+    this.list = element(root, ".player-steps");
+    this.bind();
+  }
+
+  get visible(): boolean {
+    return this.steps.length > 0;
+  }
+
+  setSolution(solution: Solution | null): void {
+    this.stop();
+    this.steps = solution?.steps ?? [];
+    this.list.replaceChildren();
+    this.steps.forEach((step, index) => {
+      const colour = ROBOT_ORDER[step.robot];
+      const item = document.createElement("li");
+      const swatch = document.createElement("span");
+      swatch.className = "move-swatch";
+      swatch.style.background = ROBOT_COLORS_CSS[colour];
+      const name = document.createElement("span");
+      name.className = "move-colour";
+      if (colour !== "black") name.style.color = ROBOT_COLORS_CSS[colour];
+      name.textContent = colour;
+      const arrow = document.createElement("span");
+      arrow.className = "move-arrow";
+      if (colour !== "black") arrow.style.color = ROBOT_COLORS_CSS[colour];
+      arrow.textContent = ARROWS[step.direction] ?? step.direction;
+      item.append(`${index + 1}. `, swatch, name, " ", arrow);
+      item.addEventListener("click", () => {
+        this.stop();
+        void this.goTo(index + 1, false);
+      });
+      this.list.append(item);
+    });
+    this.render(0);
+  }
+
+  private bind(): void {
+    this.buttons.play.addEventListener("click", () => {
+      if (this.playing) this.stop();
+      else void this.play();
+    });
+    this.buttons.prev.addEventListener("click", () => {
+      this.stop();
+      void this.goTo(this.index - 1, false);
+    });
+    this.buttons.next.addEventListener("click", () => {
+      this.stop();
+      void this.goTo(this.index + 1, true);
+    });
+    this.buttons.reset.addEventListener("click", () => {
+      this.stop();
+      this.render(0);
+    });
+  }
+
+  private positions(index: number): Board["robots"] {
+    const source = index === 0 ? ROBOT_ORDER.map((colour) => this.start()[colour]) : this.steps[index - 1]?.robots;
+    const out = emptyRobots();
+    if (!source) return out;
+    ROBOT_ORDER.forEach((colour, i) => {
+      const cell = source[i];
+      out[colour] = cell ? { x: cell.x, y: cell.y } : null;
+    });
+    return out;
+  }
+
+  private commit(index: number): void {
+    this.index = Math.min(Math.max(index, 0), this.steps.length);
+    this.label.textContent = `${this.index} / ${this.steps.length}`;
+    Array.from(this.list.children).forEach((item, i) => item.classList.toggle("active", i === this.index - 1));
+    const active = this.list.children[this.index - 1] as HTMLElement | undefined;
+    active?.scrollIntoView({ block: "nearest" });
+  }
+
+  private render(index: number): void {
+    this.commit(index);
+    this.surface.setMoving(null);
+    this.surface.setRobotsOnly(this.positions(this.index));
+  }
+
+  private cancel(): void {
+    this.token++;
+    if (this.animation) cancelAnimationFrame(this.animation);
+    this.animation = 0;
+    this.surface.setMoving(null);
+    this.surface.setRobotsOnly(this.positions(this.index));
+  }
+
+  stop(): void {
+    this.playing = false;
+    this.buttons.play.textContent = "▶";
+    this.cancel();
+  }
+
+  private async goTo(index: number, animate: boolean): Promise<void> {
+    this.cancel();
+    const to = Math.min(Math.max(index, 0), this.steps.length);
+    if (to === this.index) return;
+    const from = this.index;
+    this.commit(to);
+    if (!animate || Math.abs(to - from) !== 1) {
+      this.surface.setRobotsOnly(this.positions(to));
+      return;
+    }
+    await this.animateStep(Math.max(to, from), this.token);
+  }
+
+  private animateStep(index: number, token: number): Promise<void> {
+    const step = this.steps[index - 1];
+    const colour = ROBOT_ORDER[step.robot];
+    const before = this.positions(index - 1);
+    const after = this.positions(index);
+    const start = before[colour];
+    const reported = Array.isArray(step.path) ? step.path.filter((cell) => cell && typeof cell.x === "number") : [];
+    const path = reported.length > 1 ? reported : start && after[colour] ? [start, after[colour] as Cell] : null;
+
+    if (!start || !path) {
+      this.surface.setRobotsOnly(after);
+      return Promise.resolve();
+    }
+
+    const segments = path.length - 1;
+    const duration = Math.max(220, 90 * segments);
+    return new Promise((done) => {
+      const started = performance.now();
+      const frame = (now: number): void => {
+        if (token !== this.token) return done();
+        const progress = Math.min(1, (now - started) / duration);
+        const position = progress * segments;
+        const segment = Math.min(segments - 1, Math.floor(position));
+        this.surface.setRobotsOnly(before);
+        this.surface.setMoving({ colour, from: path[segment], to: path[segment + 1], t: position - segment });
+        if (progress < 1) {
+          this.animation = requestAnimationFrame(frame);
+          return;
+        }
+        this.surface.setMoving(null);
+        this.surface.setRobotsOnly(after);
+        done();
+      };
+      this.animation = requestAnimationFrame(frame);
+    });
+  }
+
+  private async play(): Promise<void> {
+    if (!this.steps.length) return;
+    if (this.index >= this.steps.length) this.render(0);
+    this.playing = true;
+    this.buttons.play.textContent = "⏸";
+    while (this.playing && this.index < this.steps.length) {
+      this.commit(this.index + 1);
+      await this.animateStep(this.index, this.token);
+    }
+    this.stop();
+  }
+}
