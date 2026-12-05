@@ -127,6 +127,10 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
 }
 
 async function boot(): Promise<void> {
+  if (window.matchMedia("(max-width: 900px)").matches) {
+    showPhoto.checked = false;
+    robotPicker.setShowPhoto(false);
+  }
   [samples, notes] = await Promise.all([api<Sample[]>("/api/samples"), api<Record<string, Note>>("/api/notes")]);
   const requested = Number.parseInt(new URLSearchParams(location.search).get("sample") ?? "1", 10);
   show(Number.isFinite(requested) ? requested - 1 : 0);

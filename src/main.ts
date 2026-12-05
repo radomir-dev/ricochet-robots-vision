@@ -1,35 +1,24 @@
-import { parseBoardWithQuarters } from "./cv/boardParser";
-import { detectBoardCorners } from "./cv/corners";
-import { warp } from "./cv/homography";
-import { TARGET_COLORS, type Board, type Target, type TargetColor } from "./solver/boardState";
-import type { SolveRequest, SolveResponse } from "./solver/solver";
-import { BoardPreview, ROBOT_COLORS_CSS, robotCount } from "./ui/boardPreview";
+import type { Board, Cell, RobotColor, TargetColor } from "./solver/boardState";
+import { TARGET_COLORS } from "./solver/boardState";
+import type { CenterSymbol } from "./cv/centerSymbol";
+import type { Point } from "./cv/homography";
+import { BoardPreview, ROBOT_COLORS_CSS } from "./ui/boardPreview";
 import { CornerPicker } from "./ui/cornerPicker";
 import "./styles.css";
 
-const WORK_SIZE = 800;
-const DETECT_SIDE = 320;
+const ROBOT_ORDER: RobotColor[] = ["black", "red", "green", "yellow", "blue"];
 
-function initialCorners(image: HTMLImageElement): Array<{ x: number; y: number }> {
-  const width = image.naturalWidth;
-  const height = image.naturalHeight;
-  const scale = Math.min(1, DETECT_SIDE / Math.max(width, height));
-  const small = document.createElement("canvas");
-  small.width = Math.max(1, Math.round(width * scale));
-  small.height = Math.max(1, Math.round(height * scale));
-  const ctx = small.getContext("2d");
-  if (ctx) {
-    ctx.drawImage(image, 0, 0, small.width, small.height);
-    const found = detectBoardCorners(ctx.getImageData(0, 0, small.width, small.height));
-    if (found) return found.map(({ x, y }) => ({ x: (x / small.width) * width, y: (y / small.height) * height }));
-  }
-  const inset = 0.06;
-  return [
-    { x: width * inset, y: height * inset },
-    { x: width * (1 - inset), y: height * inset },
-    { x: width * (1 - inset), y: height * (1 - inset) },
-    { x: width * inset, y: height * (1 - inset) },
-  ];
+interface Scan {
+  corners: Point[];
+  board: { hWalls: number[]; vWalls: number[]; robots: Board["robots"] };
+  quarters: Array<{ id: string; color: string }>;
+  centerSymbol: (CenterSymbol & { cell: Cell }) | null;
+  centerOffset: Cell;
+  targets: Array<{ label: string; cell: Cell; colour: RobotColor | "any" }>;
+  chosen: number;
+  link: string | null;
+  solution: { moves: number; steps?: Array<{ robot: number; direction: string; path?: Cell[]; robots: Array<Cell | null> }> } | null;
+  warped: string;
 }
 
 function required<T extends Element>(selector: string): T {
@@ -48,125 +37,207 @@ const flatCanvas = required<HTMLCanvasElement>("#flat");
 const colorPicker = required<HTMLDivElement>("#colors");
 const solveButton = required<HTMLButtonElement>("#solve");
 const solveStatus = required<HTMLParagraphElement>("#solve-status");
+const solverLink = required<HTMLAnchorElement>("#solver-link");
 
 const preview = new BoardPreview(boardCanvas);
-const worker = new Worker(new URL("./solver/solver.worker.ts", import.meta.url), { type: "module" });
 
+let file: string | null = null;
+let scan: Scan | null = null;
 let picker: CornerPicker | null = null;
 let board: Board | null = null;
-let target: Target | null = null;
-let selectedColor: TargetColor = "red";
-let requestId = 0;
+let selectedColour: TargetColor = "red";
+let target: { colour: RobotColor | "any"; cell: Cell } | null = null;
+let timer = 0;
+
+async function api<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(path, body === undefined
+    ? undefined
+    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!response.ok) throw new Error(await response.text());
+  return response.json() as Promise<T>;
+}
+
+function uploadName(blob: Blob): string {
+  const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
+  const type = blob.type.includes("png") ? "png" : "jpg";
+  return `upload-${stamp}-${Math.random().toString(36).slice(2, 6)}.${type}`;
+}
 
 photoInput.addEventListener("change", () => {
-  const file = photoInput.files?.[0];
-  if (!file) return;
-  const url = URL.createObjectURL(file);
+  const picked = photoInput.files?.[0];
+  if (!picked) return;
+  const url = URL.createObjectURL(picked);
   const image = new Image();
-  image.onload = () => {
+  image.onload = async () => {
     photoCanvas.hidden = false;
     picker?.destroy();
-    picker = new CornerPicker(photoCanvas, image, initialCorners(image));
-    scanButton.disabled = false;
-    scanStatus.textContent = "Drag the four handles onto the board corners, then scan.";
+    picker = new CornerPicker(photoCanvas, image, insetCorners(image.naturalWidth, image.naturalHeight), onCornersMoved);
     URL.revokeObjectURL(url);
+    scanStatus.textContent = "Uploading…";
+    try {
+      const name = uploadName(picked);
+      const response = await fetch(`/api/upload?name=${encodeURIComponent(name)}`, { method: "POST", body: picked });
+      if (!response.ok) throw new Error(await response.text());
+      file = name;
+      await runScan(null);
+    } catch (error) {
+      scanStatus.textContent = `Upload failed: ${String(error)}`;
+    }
   };
   image.src = url;
 });
 
 scanButton.addEventListener("click", () => {
   if (!picker) return;
-
-  let flat: ImageData;
-  try {
-    flat = warp(picker.sourceImageData(), picker.corners, WORK_SIZE);
-  } catch {
-    scanStatus.textContent = "The corners overlap — drag them apart and scan again.";
-    return;
-  }
-
-  flatCanvas.width = WORK_SIZE;
-  flatCanvas.height = WORK_SIZE;
-  flatCanvas.getContext("2d")?.putImageData(flat, 0, 0);
-
-  const parsed = parseBoardWithQuarters(flat);
-  board = parsed.board;
-  target = null;
-  preview.setBoard(board);
-  preview.setCenterSymbol(parsed.centerSymbol);
-  boardStep.hidden = false;
-  solveStatus.textContent = "";
-  const symbol = parsed.centerSymbol;
-  const symbolLabel = !symbol ? "none" : symbol.shape === "vortex" ? "vortex" : `${symbol.color} ${symbol.shape}`;
-  const off = Math.max(Math.abs(parsed.centerOffset.x), Math.abs(parsed.centerOffset.y));
-  const warning = off > 0.5 ? ` The centre block sits ${off.toFixed(1)} cells off centre, so the corners are probably wrong — drag them and rescan.` : "";
-  scanStatus.textContent = `Detected ${robotCount(board)} of 5 robots · center: ${symbolLabel}.${warning}`;
-  updateControls();
+  void runScan(picker.corners);
 });
 
-for (const color of TARGET_COLORS) {
+function onCornersMoved(): void {
+  window.clearTimeout(timer);
+  timer = window.setTimeout(() => {
+    if (picker) void runScan(picker.corners);
+  }, 250);
+}
+
+async function runScan(corners: Point[] | null): Promise<void> {
+  if (!file) return;
+  scanButton.disabled = true;
+  scanStatus.textContent = "Reading board…";
+  try {
+    const result = await api<Scan>("/api/scan", { file, corners });
+    scan = result;
+    if (picker && corners === null) picker.corners.splice(0, 4, ...result.corners);
+    board = {
+      hWalls: Uint16Array.from(result.board.hWalls),
+      vWalls: Uint16Array.from(result.board.vWalls),
+      robots: result.board.robots,
+    };
+    render();
+  } catch (error) {
+    scanStatus.textContent = `Scan failed: ${String(error)}`;
+  } finally {
+    scanButton.disabled = false;
+  }
+}
+
+function render(): void {
+  if (!scan || !board) return;
+  boardStep.hidden = false;
+  flatCanvas.width = 800;
+  flatCanvas.height = 800;
+  const image = new Image();
+  image.onload = () => {
+    const ctx = flatCanvas.getContext("2d");
+    ctx?.drawImage(image, 0, 0, flatCanvas.width, flatCanvas.height);
+  };
+  image.src = scan.warped;
+
+  preview.setBoard(board);
+  preview.setCenterSymbol(scan.centerSymbol);
+
+  const chosen = scan.targets[scan.chosen];
+  target = chosen ? { colour: chosen.colour, cell: chosen.cell } : null;
+  if (target) {
+    const colour = target.colour === "any" || target.colour === "black" ? targetRobot(board) : target.colour;
+    preview.setTarget({ color: colour, cell: target.cell });
+  }
+
+  const symbol = scan.centerSymbol;
+  const label = !symbol ? "none" : symbol.shape === "vortex" ? "vortex" : `${symbol.color} ${symbol.shape}`;
+  const off = Math.max(Math.abs(scan.centerOffset.x), Math.abs(scan.centerOffset.y));
+  const warning = off > 0.5 ? " The centre block sits off centre, so the corners are probably wrong." : "";
+  scanStatus.textContent = `Detected ${Object.values(board.robots).filter(Boolean).length} of 5 robots · center: ${label}.${warning}`;
+
+  applySolution(scan.solution);
+  updateControls();
+}
+
+function targetRobot(current: Board): TargetColor {
+  return TARGET_COLORS.find((colour) => current.robots[colour] !== null) ?? "red";
+}
+
+function applySolution(solution: Scan["solution"]): void {
+  solverLink.hidden = !scan?.link;
+  if (scan?.link) solverLink.href = scan.link;
+  const steps = solution?.steps ?? [];
+  if (!solution) {
+    preview.setPath([]);
+    solveStatus.textContent = "";
+    return;
+  }
+  preview.setPath(steps.map((step) => ({
+    color: ROBOT_ORDER[step.robot],
+    from: step.path?.[0] ?? scan!.board.robots[ROBOT_ORDER[step.robot]] ?? { x: 0, y: 0 },
+    to: step.path?.[step.path.length - 1] ?? { x: 0, y: 0 },
+  })));
+  solveStatus.textContent = solution.moves === 0 ? "That robot is already on the target." : `${solution.moves} moves`;
+}
+
+for (const colour of TARGET_COLORS) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "swatch";
-  button.style.background = ROBOT_COLORS_CSS[color];
-  button.ariaLabel = color;
+  button.style.background = ROBOT_COLORS_CSS[colour];
+  button.ariaLabel = colour;
   button.addEventListener("click", () => {
-    selectedColor = color;
-    markSelectedColor();
+    selectedColour = colour;
+    paintPicker();
     if (target) {
-      target = { color, cell: target.cell };
-      preview.setTarget(target);
+      target = { ...target, colour: selectedColour };
+      preview.setTarget({ color: selectedColour, cell: target.cell });
+      void resolveTarget();
     }
     updateControls();
   });
   colorPicker.append(button);
 }
-markSelectedColor();
+paintPicker();
 
 preview.onPick = (cell) => {
   if (!board) return;
-  target = { color: selectedColor, cell };
-  preview.setTarget(target);
-  preview.setPath([]);
-  solveStatus.textContent = "";
+  target = { colour: selectedColour, cell };
+  preview.setTarget({ color: selectedColour, cell });
+  void resolveTarget();
   updateControls();
 };
 
-solveButton.addEventListener("click", () => {
-  if (!board || !target) return;
-  const missing = TARGET_COLORS.some((color) => board!.robots[color] === null);
-  if (missing) {
-    solveStatus.textContent = "All four robots must be visible — tighten the corners and rescan.";
-    return;
-  }
-  requestId += 1;
+solveButton.addEventListener("click", () => void resolveTarget());
+
+async function resolveTarget(): Promise<void> {
+  if (!scan || !target) return;
   solveButton.disabled = true;
-  solveStatus.textContent = "Searching…";
-  worker.postMessage({ id: requestId, board, target } satisfies SolveRequest);
-});
-
-worker.onmessage = (event: MessageEvent<SolveResponse>) => {
-  const { id, moves, states } = event.data;
-  if (id !== requestId) return;
-  solveButton.disabled = false;
-
-  if (!moves) {
-    preview.setPath([]);
-    solveStatus.textContent = `No solution found after ${states.toLocaleString()} states.`;
-    return;
+  solveStatus.textContent = "Solving…";
+  try {
+    const result = await api<{ link: string | null; solution: Scan["solution"] }>("/api/solve", {
+      board: { hWalls: scan.board.hWalls, vWalls: scan.board.vWalls, robots: scan.board.robots },
+      quarters: scan.quarters,
+      target: { label: `${target.colour}`, cell: target.cell, colour: target.colour },
+    });
+    scan.link = result.link;
+    scan.solution = result.solution;
+    applySolution(result.solution);
+  } catch (error) {
+    solveStatus.textContent = `Solve failed: ${String(error)}`;
+  } finally {
+    solveButton.disabled = false;
   }
-  preview.setPath(moves);
-  solveStatus.textContent = moves.length === 0
-    ? "That robot is already on the target."
-    : `${moves.length} moves: ${moves.map((move) => move.color).join(" → ")}.`;
-};
+}
 
-function markSelectedColor(): void {
-  for (const button of colorPicker.children) {
-    button.classList.toggle("selected", (button as HTMLElement).ariaLabel === selectedColor);
-  }
+function paintPicker(): void {
+  for (const button of colorPicker.children)
+    button.classList.toggle("selected", (button as HTMLElement).ariaLabel === selectedColour);
 }
 
 function updateControls(): void {
   solveButton.disabled = !board || !target;
+}
+
+function insetCorners(width: number, height: number): Point[] {
+  const inset = 0.06;
+  return [
+    { x: width * inset, y: height * inset },
+    { x: width * (1 - inset), y: height * inset },
+    { x: width * (1 - inset), y: height * (1 - inset) },
+    { x: width * inset, y: height * (1 - inset) },
+  ];
 }
