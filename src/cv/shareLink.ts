@@ -102,9 +102,9 @@ function toBase64Url(bytes: number[]): string {
 /** Which printed glyph each detected symbol shape stands for. */
 export const DETECTED_SHAPE: Record<string, string> = {
   triangle: "triangle",
-  planet: "circle",
+  moon: "circle",
+  planet: "square",
   star: "hex",
-  moon: "square",
 };
 
 /**
