@@ -301,7 +301,7 @@ function setSolution(solution: Solution | null): void {
     item.textContent = `${index + 1}. ${ROBOT_ORDER[step.robot]} ${ARROWS[step.direction] ?? step.direction}`;
     item.addEventListener("click", () => {
       stopPlayback();
-      void goTo(index + 1);
+      void goTo(index + 1, false);
     });
     stepList.append(item);
   });
@@ -342,6 +342,7 @@ function cancelAnimation(): void {
   if (animation) cancelAnimationFrame(animation);
   animation = 0;
   robotPicker.setMoving(null);
+  robotPicker.setRobotsOnly(positionsAt(stepIndex));
 }
 
 function stopPlayback(): void {
@@ -350,13 +351,13 @@ function stopPlayback(): void {
   cancelAnimation();
 }
 
-async function goTo(index: number): Promise<void> {
+async function goTo(index: number, animate: boolean): Promise<void> {
   cancelAnimation();
   const to = Math.min(Math.max(index, 0), steps.length);
   if (to === stepIndex) return;
   const from = stepIndex;
   commit(to);
-  if (Math.abs(to - from) !== 1) {
+  if (!animate || Math.abs(to - from) !== 1) {
     robotPicker.setRobotsOnly(positionsAt(to));
     return;
   }
@@ -416,12 +417,12 @@ playButton.addEventListener("click", () => {
 
 stepPrev.addEventListener("click", () => {
   stopPlayback();
-  void goTo(stepIndex - 1);
+  void goTo(stepIndex - 1, false);
 });
 
 stepNext.addEventListener("click", () => {
   stopPlayback();
-  void goTo(stepIndex + 1);
+  void goTo(stepIndex + 1, true);
 });
 
 resetButton.addEventListener("click", () => {
