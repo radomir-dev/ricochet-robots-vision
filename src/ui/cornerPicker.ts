@@ -29,6 +29,11 @@ export class CornerPicker {
     this.render();
   }
 
+  setCorners(corners: Point[]): void {
+    this.corners.splice(0, this.corners.length, ...corners.map((corner) => ({ ...corner })));
+    this.render();
+  }
+
   destroy(): void {
     this.listeners.abort();
   }

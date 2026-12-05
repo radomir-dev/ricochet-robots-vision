@@ -167,7 +167,7 @@ function show(index: number): void {
     picker?.destroy();
     const corners = entry?.corners ?? insetCorners(image.naturalWidth, image.naturalHeight);
     picker = new CornerPicker(pickerCanvas, image, corners, onCornersMoved);
-    void rescan(picker.corners);
+    void rescan(entry?.corners ? picker.corners : null);
   };
   image.onerror = () => {
     if (token === loadToken) nameLabel.textContent = `${sample.file} — failed to load`;
@@ -182,6 +182,7 @@ async function rescan(corners?: Point[] | null): Promise<void> {
   try {
     const result = await api<Scan>("/api/scan", { file: samples[current].file, corners: corners ?? null });
     if (token !== loadToken) return;
+    if (!corners && picker) picker.setCorners(result.corners);
     scan = result;
     detectedRobots = { ...result.board.robots };
     robots = { ...result.board.robots };
