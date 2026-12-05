@@ -1,13 +1,23 @@
 import { spawn } from "node:child_process";
 
-const open = process.argv[2];
-const children = [
-  spawn("npx", ["tsx", "server/main.ts"], { stdio: "inherit" }),
-  spawn("npx", ["vite", ...(open ? ["--open", open] : [])], { stdio: "inherit" }),
-];
+const args = process.argv.slice(2);
+const open = args[0]?.startsWith("/") ? args.shift() : null;
+const viteArgs = ["vite", "--host", ...(open ? ["--open", open] : [])];
+
+const api = spawn("npx", ["tsx", "server/main.ts"], { stdio: "inherit" });
+const vite = spawn("npx", viteArgs, { stdio: "inherit" });
+
+api.on("exit", (code) => {
+  if (code && code !== 0) {
+    console.error("\nThe API could not start — port 5175 is taken. Stop the other dev server and try again.");
+    vite.kill("SIGTERM");
+    process.exit(code);
+  }
+});
 
 const stop = () => {
-  for (const child of children) child.kill("SIGTERM");
+  api.kill("SIGTERM");
+  vite.kill("SIGTERM");
   process.exit(0);
 };
 
