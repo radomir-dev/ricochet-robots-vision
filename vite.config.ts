@@ -1,9 +1,11 @@
+import basicSsl from "@vitejs/plugin-basic-ssl";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   base: "./",
   plugins: [
+    ...(process.env.HTTPS ? [basicSsl()] : []),
     VitePWA({
       registerType: "autoUpdate",
       manifest: {
