@@ -2,6 +2,7 @@ import "./imageData";
 import sharp from "sharp";
 import { detectBoardCorners } from "../src/cv/corners";
 import { parseBoardWithQuarters } from "../src/cv/boardParser";
+import { rectify } from "../src/cv/rectify";
 import { warp, type Point } from "../src/cv/homography";
 import { boardTargets, locateTarget, solverLink, type BoardTarget } from "../src/cv/shareLink";
 import { solveBoard } from "./solve";
@@ -22,7 +23,9 @@ export async function scanImage(imagePath: string, corners?: Point[] | null): Pr
   const source = await decode(imagePath);
   const quad = corners?.length === 4 ? corners : detectBoardCorners(source);
   const warped = warp(source, quad, WORK_SIZE);
-  const parsed = parseBoardWithQuarters(warped);
+  const rough = parseBoardWithQuarters(warped);
+  const even = rectify(warped, rough.grid);
+  const parsed = parseBoardWithQuarters(even);
 
   const targets = boardTargets(parsed.quarters);
   const found = locateTarget(
@@ -58,7 +61,7 @@ export async function scanImage(imagePath: string, corners?: Point[] | null): Pr
     grid: parsed.grid,
     targets,
     chosen,
-    warped: await toPng(warped),
+    warped: await toPng(even),
   };
 }
 
