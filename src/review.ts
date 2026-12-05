@@ -222,7 +222,7 @@ function updateLink(board: Board, quarters: readonly Quarter[]): void {
   lastBoard = board;
   lastQuarters = quarters;
   const chosen = targets[Number(targetSelect.selectedIndex)] ?? null;
-  robotPicker.setTargets(targets, targetsInput.checked);
+  robotPicker.setTargets(targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })), targetsInput.checked);
   robotPicker.setTarget(chosen?.cell ?? null, chosen?.colour ?? "any");
   const link = solverLink(board, quarters, chosen);
   solverAnchor.hidden = link === null;

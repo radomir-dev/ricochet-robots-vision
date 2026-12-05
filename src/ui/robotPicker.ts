@@ -3,6 +3,7 @@ import { ROBOT_COLORS_CSS } from "./boardPreview";
 import type { CenterSymbol } from "../cv/centerSymbol";
 import type { Quarter } from "../cv/quarters";
 import { drawCenterSymbol } from "./symbolDraw";
+import { drawTargetShape } from "./quarterPreview";
 import { drawWalls, type GridLines } from "./wallDraw";
 
 type Robots = Board["robots"];
@@ -14,7 +15,7 @@ export class RobotPicker {
   private symbol: CenterSymbol | null = null;
   private target: { x: number; y: number } | null = null;
   private targetColour: RobotColor | "any" = "any";
-  private targets: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any" }> = [];
+  private targets: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any"; shape?: string }> = [];
   private showTargets = false;
   private quarters: readonly Quarter[] | null = null;
   private showPhoto = true;
@@ -67,7 +68,7 @@ export class RobotPicker {
     this.render();
   }
 
-  setTargets(list: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any" }>, show: boolean): void {
+  setTargets(list: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any"; shape?: string }>, show: boolean): void {
     this.targets = list;
     this.showTargets = show;
     this.render();
@@ -162,19 +163,14 @@ export class RobotPicker {
     }
 
     if (this.showTargets) {
+      ctx.globalAlpha = 0.9;
       for (const mark of this.targets) {
         const cx = (gx(mark.cell.x) + gx(mark.cell.x + 1)) / 2;
         const cy = (gy(mark.cell.y) + gy(mark.cell.y + 1)) / 2;
-        ctx.beginPath();
-        ctx.arc(cx, cy, cell * 0.16, 0, Math.PI * 2);
-        ctx.fillStyle = mark.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[mark.colour];
-        ctx.globalAlpha = 0.9;
-        ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.lineWidth = Math.max(1, cell * 0.03);
-        ctx.strokeStyle = "#0f172a";
-        ctx.stroke();
+        const colour = mark.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[mark.colour];
+        drawTargetShape(ctx, cx, cy, cell * 0.17, (mark.shape as never) ?? "circle", colour);
       }
+      ctx.globalAlpha = 1;
     }
 
     if (this.target) {

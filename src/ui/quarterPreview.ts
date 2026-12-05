@@ -60,7 +60,7 @@ export function drawQuarter(canvas: HTMLCanvasElement, quarter: Quarter, targets
   const shapes = shapeMap(quarter.id);
   for (const [colour, [x, y]] of Object.entries(targets)) {
     ctx.fillStyle = TARGET_FILL[colour] ?? "#000";
-    drawShape(ctx, x * cell + cell / 2, y * cell + cell / 2, cell * 0.3, colour === "vortex" ? "vortex" : shapes[colour]);
+    drawTargetShape(ctx, x * cell + cell / 2, y * cell + cell / 2, cell * 0.3, colour === "vortex" ? "vortex" : shapes[colour], TARGET_FILL[colour] ?? "#000");
   }
 
   ctx.fillStyle = "#1d232c";
@@ -92,7 +92,10 @@ function shapeMap(quarterId: string): Record<string, TargetShape | "vortex" | un
   return out;
 }
 
-function drawShape(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, shape: TargetShape | "vortex" | undefined): void {
+export function drawTargetShape(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, shape: TargetShape | "vortex" | undefined, colour: string): void {
+  ctx.fillStyle = colour;
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = Math.max(1, r * 0.12);
   ctx.beginPath();
   switch (shape) {
     case "circle":
@@ -123,6 +126,7 @@ function drawShape(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: num
       break;
   }
   ctx.fill();
+  ctx.stroke();
   if (shape === "vortex") {
     ctx.strokeStyle = "#ddd8cd";
     ctx.lineWidth = Math.max(1, r * 0.25);
