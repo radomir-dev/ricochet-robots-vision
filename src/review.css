@@ -41,6 +41,18 @@ main.review {
   gap: 8px;
 }
 
+.playback button {
+  width: 42px;
+  min-width: 42px;
+  height: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  line-height: 1;
+}
+
 .playback[hidden] {
   display: none;
 }
