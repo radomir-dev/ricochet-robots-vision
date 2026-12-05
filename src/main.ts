@@ -43,6 +43,7 @@ const showPhoto = required<HTMLInputElement>("#show-photo");
 const openSolver = required<HTMLAnchorElement>("#open-solver");
 const backButton = required<HTMLButtonElement>("#back");
 const playerHost = required<HTMLElement>("#player");
+const solving = required<HTMLSpanElement>(".spinner.solving");
 const hint = required<HTMLParagraphElement>("#hint");
 
 let file: string | null = null;
@@ -203,7 +204,7 @@ async function resolve(): Promise<void> {
   if (!scan || !board) return;
   const target = scan.targets[scan.chosen];
   if (!target) return;
-  boardStatus.textContent = "Solving…";
+  setSolving(true);
   try {
     const result = await api<{ link: string | null; solution: Solution | null; missing?: boolean }>("/api/solve", {
       board: { hWalls: scan.board.hWalls, vWalls: scan.board.vWalls, robots },
@@ -216,7 +217,15 @@ async function resolve(): Promise<void> {
     applySolution(result.solution);
   } catch (error) {
     boardStatus.textContent = `Solve failed: ${String(error)}`;
+  } finally {
+    setSolving(false);
   }
+}
+
+function setSolving(active: boolean): void {
+  solving.hidden = !active;
+  playerHost.classList.toggle("solving", active);
+  playerHost.hidden = !active && !player.visible;
 }
 
 function updateStatus(missing = false): void {

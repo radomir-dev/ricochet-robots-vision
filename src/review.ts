@@ -67,6 +67,7 @@ const cameraVideo = required<HTMLVideoElement>("#camera-video");
 const cameraShot = required<HTMLButtonElement>("#camera-shot");
 const cameraCancel = required<HTMLButtonElement>("#camera-cancel");
 const playback = required<HTMLDivElement>("#playback");
+const solving = required<HTMLSpanElement>("#solving");
 
 const robotPicker = new RobotPicker(flatCanvas, () => {
   unverify();
@@ -207,6 +208,7 @@ async function resolve(): Promise<void> {
   if (!scan) return;
   const target = scan.targets[scan.chosen] ?? scan.targets[0];
   if (!target) return;
+  setSolving(true);
   try {
     const result = await api<{ link: string | null; solution: Solution | null; missing?: boolean }>("/api/solve", {
       board: {
@@ -223,6 +225,8 @@ async function resolve(): Promise<void> {
     playback.hidden = !player.visible;
   } catch (error) {
     console.error(error);
+  } finally {
+    setSolving(false);
   }
 }
 
@@ -294,6 +298,12 @@ function scheduleSave(): void {
   dirty = true;
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => void save(), 600);
+}
+
+function setSolving(active: boolean): void {
+  solving.hidden = !active;
+  playback.classList.toggle("solving", active);
+  playback.hidden = !active && !player.visible;
 }
 
 function sameRobots(a: Board["robots"], b: Board["robots"]): boolean {
