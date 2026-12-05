@@ -12,6 +12,7 @@ export class RobotPicker {
   private board: Board | null = null;
   private grid: GridLines | null = null;
   private symbol: CenterSymbol | null = null;
+  private target: { x: number; y: number } | null = null;
   private quarters: readonly Quarter[] | null = null;
   private showPhoto = true;
   private image: ImageData | null = null;
@@ -63,6 +64,11 @@ export class RobotPicker {
     this.render();
   }
 
+  setTarget(cell: { x: number; y: number } | null): void {
+    this.target = cell;
+    this.render();
+  }
+
   getRobots(): Robots {
     return { ...this.robots };
   }
@@ -100,6 +106,16 @@ export class RobotPicker {
         skipCenterCross: true,
       });
     }
+    if (this.target) {
+      const x0 = gx(this.target.x);
+      const x1 = gx(this.target.x + 1);
+      const y0 = gy(this.target.y);
+      const y1 = gy(this.target.y + 1);
+      ctx.strokeStyle = "#f472b6";
+      ctx.lineWidth = Math.max(2, cell * 0.09);
+      ctx.strokeRect(x0 + 2, y0 + 2, x1 - x0 - 4, y1 - y0 - 4);
+    }
+
     ctx.globalAlpha = 0.85;
     const block = { x0: gx(7), y0: gy(7), x1: gx(9), y1: gy(9) };
     drawCenterSymbol(ctx, this.symbol, block, ROBOT_COLORS_CSS);
