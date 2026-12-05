@@ -2,6 +2,7 @@ import "./styles.css";
 import "./review.css";
 import { parseBoardWithQuarters } from "./cv/boardParser";
 import type { Quarter } from "./cv/quarters";
+import { solveWithReference } from "./solver/reference";
 import { boardTargets, locateTarget, solverLink, type BoardTarget } from "./cv/shareLink";
 import { warp, type Point } from "./cv/homography";
 import type { Board } from "./solver/boardState";
@@ -45,6 +46,7 @@ const removeInput = required<HTMLInputElement>("#remove");
 const verifiedInput = required<HTMLInputElement>("#verified");
 const targetsInput = required<HTMLInputElement>("#targets");
 const solverAnchor = required<HTMLAnchorElement>("#solver-link");
+const solutionLabel = required<HTMLSpanElement>("#solution");
 const targetSelect = required<HTMLSelectElement>("#target");
 
 const robotPicker = new RobotPicker(flatCanvas, () => {
@@ -227,6 +229,25 @@ function updateLink(board: Board, quarters: readonly Quarter[]): void {
   const link = solverLink(board, quarters, chosen);
   solverAnchor.hidden = link === null;
   if (link) solverAnchor.href = link;
+  void showSolution(link);
+}
+
+let solutionToken = 0;
+
+async function showSolution(link: string | null): Promise<void> {
+  const token = ++solutionToken;
+  solutionLabel.textContent = "";
+  if (!link) return;
+  const compact = link.split("#s=")[1];
+  try {
+    const solution = await solveWithReference(compact);
+    if (token !== solutionToken) return;
+    solutionLabel.textContent = solution ? `${solution.moves} moves` : "no solution";
+    solutionLabel.title = solution ? `${solution.visitedStates} states explored` : "";
+  } catch (error) {
+    if (token === solutionToken) solutionLabel.textContent = "solver failed";
+    console.error(error);
+  }
 }
 
 targetSelect.addEventListener("change", () => {

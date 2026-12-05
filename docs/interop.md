@@ -66,3 +66,11 @@ rotation. A vortex is `robot = 255` (any), otherwise the robot index of its colo
 
 Round-trip check: feeding our payload to the reference `Game::identify_quadrant` returns
 exactly the four quarters we recognised, mirrors included.
+
+## Reference solver
+
+`vendor/ricochetrobots/` is Kevin Cox's crate built for the web
+(`cargo build --release --target wasm32-unknown-unknown`, then
+`wasm-bindgen --target web`), Apache-2.0. `src/solver/reference.ts` loads it and
+runs `execute({ Solve: compact })`, which is what the review page reports as the
+solution length. Rebuild it whenever the upstream solver changes.
