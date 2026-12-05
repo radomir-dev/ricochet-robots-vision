@@ -77,6 +77,16 @@ main.review {
   cursor: pointer;
 }
 
+.steps .move-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(226, 232, 240, 0.45);
+  vertical-align: baseline;
+}
+
 .steps .move-colour {
   font-weight: 600;
 }

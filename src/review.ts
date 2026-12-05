@@ -274,15 +274,18 @@ function setSolution(solution: Solution | null): void {
   steps.forEach((step, index) => {
     const colour = ROBOT_ORDER[step.robot];
     const item = document.createElement("li");
+    const swatch = document.createElement("span");
+    swatch.className = "move-swatch";
+    swatch.style.background = ROBOT_COLORS_CSS[colour];
     const name = document.createElement("span");
     name.className = "move-colour";
-    name.style.color = ROBOT_COLORS_CSS[colour];
+    if (colour !== "black") name.style.color = ROBOT_COLORS_CSS[colour];
     name.textContent = colour;
     const arrow = document.createElement("span");
     arrow.className = "move-arrow";
-    arrow.style.color = ROBOT_COLORS_CSS[colour];
+    if (colour !== "black") arrow.style.color = ROBOT_COLORS_CSS[colour];
     arrow.textContent = ARROWS[step.direction] ?? step.direction;
-    item.append(`${index + 1}. `, name, " ", arrow);
+    item.append(`${index + 1}. `, swatch, name, " ", arrow);
     item.addEventListener("click", () => {
       stopPlayback();
       void goTo(index + 1, false);
