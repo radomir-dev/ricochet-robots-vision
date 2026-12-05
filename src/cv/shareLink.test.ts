@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createBoard, hasWall, type Board } from "../solver/boardState";
-import { applyQuarter, QUARTERS, type QuadrantSlot } from "./quarters";
-import { boardTargets, solverLink } from "./shareLink";
+import { applyQuarter, QUARTERS, rotateCell, type QuadrantSlot } from "./quarters";
+import { DETECTED_SHAPE, boardTargets, locateTarget, solverLink } from "./shareLink";
+import { QUARTER_TARGETS } from "./quarterTargets";
 
 function decodeLink(link: string): { h: number[]; v: number[]; robots: number[]; target: number[]; mirrors: number } {
   const encoded = link.slice(link.indexOf("#s=") + 3);
@@ -88,5 +89,54 @@ describe("solverLink", () => {
   it("refuses to build a link when a robot is missing", () => {
     const board: Board = createBoard();
     expect(solverLink(board, [])).toBeNull();
+  });
+});
+
+describe("locateTarget", () => {
+  const quarters = [QUARTERS[0], QUARTERS[4], QUARTERS[8], QUARTERS[12]];
+
+  it("finds a printed symbol by colour and shape and rotates its cell", () => {
+    const found = locateTarget(quarters, "blue", "hex");
+    expect(found).toBeTruthy();
+    const expected = QUARTER_TARGETS[quarters[0].id].targets.find((target) => target.colour === "blue")!;
+    expect(found!.cell).toEqual({ x: expected.x, y: expected.y });
+    expect(found!.colour).toBe("blue");
+  });
+
+  it("accepts the detector's name for a shape", () => {
+    for (const shape of Object.keys(DETECTED_SHAPE)) {
+      const found = locateTarget(quarters, "red", shape);
+      expect(found, shape).toBeTruthy();
+    }
+  });
+
+  it("sends the vortex to the printed black hole", () => {
+    const yellow = quarters.find((quarter) => QUARTER_TARGETS[quarter.id]?.vortex);
+    expect(yellow).toBeTruthy();
+    const slot = quarters.indexOf(yellow!);
+    const found = locateTarget(quarters, "any", "vortex");
+    const local = QUARTER_TARGETS[yellow!.id].vortex!;
+    expect(found!.cell).toEqual(rotateCell(local.x, local.y, slot as QuadrantSlot));
+  });
+
+  it("returns null when none of the quarters carries that pairing", () => {
+    const single = quarters.slice(0, 1);
+    const present = new Set(
+      single.flatMap((quarter) => QUARTER_TARGETS[quarter.id].targets.map((target) => `${target.colour}:${target.shape}`)),
+    );
+    const missing = Object.values(QUARTER_TARGETS)
+      .flatMap((entry) => entry.targets)
+      .find((target) => !present.has(`${target.colour}:${target.shape}`));
+
+    expect(missing).toBeTruthy();
+    expect(locateTarget(single, missing!.colour, missing!.shape)).toBeNull();
+  });
+});
+
+describe("DETECTED_SHAPE", () => {
+  it("maps the four detector shapes onto the four printed shapes", () => {
+    const mapped = Object.values(DETECTED_SHAPE);
+    expect(new Set(mapped).size).toBe(4);
+    for (const shape of mapped) expect(["circle", "triangle", "hex", "square"]).toContain(shape);
   });
 });

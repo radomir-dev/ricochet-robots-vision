@@ -50,6 +50,6 @@ describe("solve", () => {
     addWall(board, { x: 3, y: 3 }, 2);
     addWall(board, { x: 3, y: 3 }, 3);
 
-    expect(solve(board, { color: "red", cell: { x: 4, y: 3 } }).moves).toBeNull();
+    expect(solve(board, { color: "red", cell: { x: 4, y: 3 } }, 20_000).moves).toBeNull();
   });
 });

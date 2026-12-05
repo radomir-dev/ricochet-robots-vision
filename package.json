@@ -10,10 +10,12 @@
     "build": "tsc --noEmit && vite build",
     "preview": "node server/main.ts",
     "test": "vitest run",
-    "dev:https": "HTTPS=1 node scripts/dev.mjs"
+    "dev:https": "HTTPS=1 node scripts/dev.mjs",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
     "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "sharp": "^0.35.6",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

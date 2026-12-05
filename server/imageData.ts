@@ -1,4 +1,4 @@
-class NodeImageData {
+export class NodeImageData {
   width: number;
   height: number;
   data: Uint8ClampedArray;
