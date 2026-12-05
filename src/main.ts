@@ -53,7 +53,10 @@ let board: Board | null = null;
 let robots: Board["robots"] = { red: null, yellow: null, green: null, blue: null, black: null };
 let timer = 0;
 
-const robotPicker = new RobotPicker(boardCanvas, onRobotMoved);
+const robotPicker = new RobotPicker(boardCanvas, onRobotMoved, () => {
+  player.stop();
+  robotPicker.setRobotsOnly(robots);
+});
 const player = new SolutionPlayer(playerHost, robotPicker, () => robots);
 
 async function api<T>(path: string, body?: unknown): Promise<T> {
@@ -200,10 +203,18 @@ function onRobotMoved(): void {
   void resolve();
 }
 
+const solveCache = new Map<string, { link: string | null; solution: Solution | null; missing?: boolean }>();
+
 async function resolve(): Promise<void> {
   if (!scan || !board) return;
   const target = scan.targets[scan.chosen];
   if (!target) return;
+  const key = JSON.stringify({ robots, target });
+  const cached = solveCache.get(key);
+  if (cached) {
+    applyResult(cached);
+    return;
+  }
   setSolving(true);
   try {
     const result = await api<{ link: string | null; solution: Solution | null; missing?: boolean }>("/api/solve", {
@@ -211,10 +222,11 @@ async function resolve(): Promise<void> {
       quarters: scan.quarters,
       target,
     });
+    solveCache.set(key, result);
+    while (solveCache.size > 20) solveCache.delete(solveCache.keys().next().value as string);
     scan.link = result.link;
     scan.solution = result.solution;
-    updateStatus(result.missing ?? false);
-    applySolution(result.solution);
+    applyResult(result);
   } catch (error) {
     boardStatus.textContent = `Solve failed: ${String(error)}`;
   } finally {
@@ -226,6 +238,15 @@ function setSolving(active: boolean): void {
   solving.hidden = !active;
   playerHost.classList.toggle("solving", active);
   playerHost.hidden = !active && !player.visible;
+}
+
+function applyResult(result: { link: string | null; solution: Solution | null; missing?: boolean }): void {
+  if (scan) {
+    scan.link = result.link;
+    scan.solution = result.solution;
+  }
+  updateStatus(result.missing ?? false);
+  applySolution(result.solution);
 }
 
 function updateStatus(missing = false): void {

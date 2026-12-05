@@ -32,6 +32,7 @@ export class RobotPicker {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly onDrag: () => void,
+    private readonly onPickUp?: () => void,
   ) {
     const { signal } = this.listeners;
     canvas.addEventListener("pointerdown", (event) => this.onDown(event), { signal });
@@ -109,6 +110,17 @@ export class RobotPicker {
     return { ...this.robots };
   }
 
+  reset(): void {
+    this.robots = emptyRobots();
+    this.board = null;
+    this.symbol = null;
+    this.mirrors = [];
+    this.targets = [];
+    this.target = null;
+    this.image = null;
+    this.render();
+  }
+
   setRobotsOnly(robots: Robots): void {
     this.robots = { ...robots };
     this.render();
@@ -122,7 +134,12 @@ export class RobotPicker {
 
   render(): void {
     const ctx = this.canvas.getContext("2d");
-    if (!ctx || !this.image) return;
+    if (!ctx) return;
+    if (!this.image) {
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      return;
+    }
     const size = this.canvas.width;
     const cell = size / SIZE;
 
@@ -297,6 +314,7 @@ export class RobotPicker {
     }
     if (!nearest) return;
 
+    this.onPickUp?.();
     this.robots[nearest] = this.robots[nearest] ?? { ...this.parked[nearest] };
     this.drag = nearest;
     try {

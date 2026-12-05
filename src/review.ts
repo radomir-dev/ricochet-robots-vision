@@ -69,15 +69,22 @@ const cameraCancel = required<HTMLButtonElement>("#camera-cancel");
 const playback = required<HTMLDivElement>("#playback");
 const solving = required<HTMLSpanElement>("#solving");
 
-const robotPicker = new RobotPicker(flatCanvas, () => {
-  unverify();
-  const picked = robotPicker.getRobots();
-  player.stop();
-  robots = picked;
-  robotPicker.setRobotsOnly(picked);
-  void resolve();
-  scheduleSave();
-});
+const robotPicker = new RobotPicker(
+  flatCanvas,
+  () => {
+    unverify();
+    const picked = robotPicker.getRobots();
+    player.stop();
+    robots = picked;
+    robotPicker.setRobotsOnly(picked);
+    void resolve();
+    scheduleSave();
+  },
+  () => {
+    player.stop();
+    robotPicker.setRobotsOnly(robots);
+  },
+);
 
 const player = new SolutionPlayer(playback, robotPicker, () => robots);
 
@@ -144,6 +151,18 @@ function show(index: number): void {
   saveStatus.textContent = "";
   recognizedLabel.textContent = "Reading board…";
 
+  // Drop the previous sample from both canvases before the next one loads.
+  picker?.destroy();
+  picker = null;
+  pickerCanvas.getContext("2d")?.clearRect(0, 0, pickerCanvas.width, pickerCanvas.height);
+  robotPicker.reset();
+  player.setSolution(null);
+  playback.hidden = true;
+  solverAnchor.hidden = true;
+  scan = null;
+  robots = emptyRobots();
+  setSolving(true);
+
   const token = ++loadToken;
   const image = new Image();
   image.onload = () => {
@@ -154,9 +173,54 @@ function show(index: number): void {
     void rescan(entry?.corners ? picker.corners : null);
   };
   image.onerror = () => {
-    if (token === loadToken) nameLabel.textContent = `${sample.file} — failed to load`;
+    if (token === loadToken) {
+      nameLabel.textContent = `${sample.file} — failed to load`;
+      setSolving(false);
+    }
   };
   image.src = `/api/image/${encodeURIComponent(sample.file)}`;
+}
+
+const scanCache = new Map<string, Scan>();
+const solveCache = new Map<string, SolveResult>();
+const SCAN_CACHE_LIMIT = 10;
+const SOLVE_CACHE_LIMIT = 40;
+
+type SolveResult = { link: string | null; solution: Solution | null; missing?: boolean };
+
+function scanKey(file: string, corners: Point[] | null): string {
+  const shape = corners ? corners.map((corner) => `${Math.round(corner.x)},${Math.round(corner.y)}`).join(";") : "auto";
+  return `${file}|${shape}`;
+}
+
+async function loadScan(file: string, corners: Point[] | null): Promise<Scan> {
+  const key = scanKey(file, corners);
+  const cached = scanCache.get(key);
+  if (cached) return cached;
+
+  const result = await api<Scan>("/api/scan", { file, corners });
+  scanCache.set(key, result);
+  while (scanCache.size > SCAN_CACHE_LIMIT) scanCache.delete(scanCache.keys().next().value as string);
+  return result;
+}
+
+async function solveCached(source: Scan, positions: Board["robots"], target: Scan["targets"][number]): Promise<SolveResult> {
+  const key = JSON.stringify({ robots: positions, target, quarters: source.quarters.map((quarter) => quarter.id) });
+  const cached = solveCache.get(key);
+  if (cached) return cached;
+
+  const result = await api<SolveResult>("/api/solve", {
+    board: {
+      hWalls: source.board.hWalls,
+      vWalls: source.board.vWalls,
+      robots: positions,
+    },
+    quarters: source.quarters,
+    target,
+  });
+  solveCache.set(key, result);
+  while (solveCache.size > SOLVE_CACHE_LIMIT) solveCache.delete(solveCache.keys().next().value as string);
+  return result;
 }
 
 async function rescan(corners?: Point[] | null): Promise<void> {
@@ -164,7 +228,7 @@ async function rescan(corners?: Point[] | null): Promise<void> {
   const token = ++loadToken;
   recognizedLabel.textContent = "Reading board…";
   try {
-    const result = await api<Scan>("/api/scan", { file: samples[current].file, corners: corners ?? null });
+    const result = await loadScan(samples[current].file, corners ?? null);
     if (token !== loadToken) return;
     if (!corners && picker) picker.setCorners(result.corners);
     scan = result;
@@ -175,6 +239,7 @@ async function rescan(corners?: Point[] | null): Promise<void> {
     await paint();
   } catch (error) {
     recognizedLabel.textContent = `Recognition failed: ${String(error)}`;
+    setSolving(false);
   }
 }
 
@@ -202,6 +267,33 @@ async function paint(): Promise<void> {
   recognizedLabel.textContent = `${robotCount(board)}/5 robots · center: ${symbolLabel} · quarters: ${labels}${warning}${hint}`;
 
   await resolve();
+  setSolving(false);
+  warmAround();
+}
+
+function warmAround(): void {
+  const neighbours = [current + 1, current - 1].filter((index) => index >= 0 && index < samples.length);
+  if (!neighbours.length) return;
+  const run = (): void => {
+    for (const index of neighbours) void warm(samples[index].file);
+  };
+  const idle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(run, { timeout: 1500 });
+  else window.setTimeout(run, 400);
+}
+
+async function warm(file: string): Promise<void> {
+  try {
+    const corners = notes[file]?.corners ?? null;
+    const cached = await loadScan(file, corners);
+    await warpedImage(cached.warped);
+    const saved = notes[file]?.robots;
+    const positions = saved ? { ...cached.board.robots, ...saved } : cached.board.robots;
+    const target = cached.targets[cached.chosen];
+    if (target) await solveCached(cached, positions, target);
+  } catch {
+    // Prefetching is best effort; the visible path will retry.
+  }
 }
 
 async function resolve(): Promise<void> {
@@ -210,15 +302,7 @@ async function resolve(): Promise<void> {
   if (!target) return;
   setSolving(true);
   try {
-    const result = await api<{ link: string | null; solution: Solution | null; missing?: boolean }>("/api/solve", {
-      board: {
-        hWalls: Array.from(Uint16Array.from(scan.board.hWalls)),
-        vWalls: Array.from(Uint16Array.from(scan.board.vWalls)),
-        robots,
-      },
-      quarters: scan.quarters,
-      target,
-    });
+    const result = await solveCached(scan, robots, target);
     solverAnchor.hidden = !result.link;
     if (result.link) solverAnchor.href = result.link;
     player.setSolution(result.solution ?? null);
@@ -245,8 +329,8 @@ function warpedImage(source: string): Promise<ImageData> {
       if (!ctx) return reject(new Error("no 2d context"));
       ctx.drawImage(image, 0, 0);
       const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      warpedCache.clear();
       warpedCache.set(source, data);
+      while (warpedCache.size > 8) warpedCache.delete(warpedCache.keys().next().value as string);
       resolve(data);
     };
     image.onerror = () => reject(new Error("warped image failed"));
