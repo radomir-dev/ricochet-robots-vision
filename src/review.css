@@ -34,6 +34,21 @@ main.review {
   gap: 10px;
 }
 
+.playback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.playback[hidden] {
+  display: none;
+}
+
+.playback input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 120px;
+}
+
 .camera {
   border: 0;
   padding: 0;

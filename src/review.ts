@@ -29,9 +29,16 @@ interface Target {
   colour: RobotColor | "any";
 }
 
+interface MoveStep {
+  robot: number;
+  direction: string;
+  robots: Array<Cell | null>;
+}
+
 interface Solution {
   moves: number;
   visitedStates: number;
+  steps?: MoveStep[];
 }
 
 interface Scan {
@@ -72,9 +79,18 @@ const cameraDialog = required<HTMLDialogElement>("#camera");
 const cameraVideo = required<HTMLVideoElement>("#camera-video");
 const cameraShot = required<HTMLButtonElement>("#camera-shot");
 const cameraCancel = required<HTMLButtonElement>("#camera-cancel");
+const playback = required<HTMLDivElement>("#playback");
+const playButton = required<HTMLButtonElement>("#play");
+const stepPrev = required<HTMLButtonElement>("#step-prev");
+const stepNext = required<HTMLButtonElement>("#step-next");
+const stepRange = required<HTMLInputElement>("#step-range");
+const stepLabel = required<HTMLSpanElement>("#step-label");
+const stepMove = required<HTMLSpanElement>("#step-move");
 
 const robotPicker = new RobotPicker(flatCanvas, () => {
   unverify();
+  stopPlayback();
+  robots = robotPicker.getRobots();
   void resolve();
   scheduleSave();
 });
@@ -219,6 +235,7 @@ async function resolve(): Promise<void> {
     solutionLabel.title = result.solution ? `${result.solution.visitedStates} states explored` : "";
     solverAnchor.hidden = !result.link;
     if (result.link) solverAnchor.href = result.link;
+    setSolution(result.solution);
   } catch (error) {
     solutionLabel.textContent = "solver failed";
     console.error(error);
@@ -264,6 +281,114 @@ function fillTargets(list: Target[]): void {
   const keep = wanted.indexOf(previous);
   targetSelect.selectedIndex = keep >= 0 ? keep : 0;
 }
+
+const ROBOT_ORDER: RobotColor[] = ["black", "red", "green", "yellow", "blue"];
+const ARROWS: Record<string, string> = { N: "↑", E: "→", S: "↓", W: "←" };
+
+let steps: MoveStep[] = [];
+let stepIndex = 0;
+let playing = false;
+let animation = 0;
+
+function setSolution(solution: Solution | null): void {
+  stopPlayback();
+  steps = solution?.steps ?? [];
+  stepIndex = 0;
+  playback.hidden = steps.length === 0;
+  stepRange.max = String(steps.length);
+  stepRange.value = "0";
+  showStep(0);
+}
+
+function positionsAt(index: number): Board["robots"] {
+  const source = index === 0 ? startRobots() : steps[index - 1]?.robots;
+  const out = emptyRobots();
+  if (!source) return out;
+  ROBOT_ORDER.forEach((colour, i) => {
+    const cell = source[i];
+    out[colour] = cell ? { x: cell.x, y: cell.y } : null;
+  });
+  return out;
+}
+
+function startRobots(): Array<Cell | null> {
+  return ROBOT_ORDER.map((colour) => robots[colour]);
+}
+
+function showStep(index: number): void {
+  stepIndex = Math.min(Math.max(index, 0), steps.length);
+  stepRange.value = String(stepIndex);
+  stepLabel.textContent = `${stepIndex} / ${steps.length}`;
+  const step = stepIndex > 0 ? steps[stepIndex - 1] : null;
+  stepMove.textContent = step ? `${ROBOT_ORDER[step.robot]} ${ARROWS[step.direction] ?? step.direction}` : "";
+  robotPicker.setMoving(null);
+  robotPicker.setRobotsOnly(positionsAt(stepIndex));
+}
+
+function stopPlayback(): void {
+  playing = false;
+  if (animation) cancelAnimationFrame(animation);
+  animation = 0;
+  playButton.textContent = "▶";
+}
+
+function animateStep(to: number): Promise<void> {
+  const step = steps[to - 1];
+  const from = positionsAt(to - 1);
+  const colour = ROBOT_ORDER[step.robot];
+  const start = from[colour];
+  const end = positionsAt(to)[colour];
+  if (!start || !end) {
+    showStep(to);
+    return new Promise((done) => done());
+  }
+
+  const duration = 260;
+  return new Promise((done) => {
+    const started = performance.now();
+    const frame = (now: number): void => {
+      const t = Math.min(1, (now - started) / duration);
+      robotPicker.setMoving({ colour, from: start, to: end, t });
+      if (t < 1) {
+        animation = requestAnimationFrame(frame);
+        return;
+      }
+      robotPicker.setMoving(null);
+      showStep(to);
+      done();
+    };
+    animation = requestAnimationFrame(frame);
+  });
+}
+
+async function play(): Promise<void> {
+  if (!steps.length) return;
+  playing = true;
+  playButton.textContent = "⏸";
+  if (stepIndex >= steps.length) showStep(0);
+  while (playing && stepIndex < steps.length) await animateStep(stepIndex + 1);
+  stopPlayback();
+}
+
+playButton.addEventListener("click", () => {
+  if (playing) stopPlayback();
+  else void play();
+});
+
+stepPrev.addEventListener("click", () => {
+  stopPlayback();
+  showStep(stepIndex - 1);
+});
+
+stepNext.addEventListener("click", () => {
+  stopPlayback();
+  showStep(stepIndex + 1);
+});
+
+stepRange.addEventListener("input", () => {
+  stopPlayback();
+  showStep(Number(stepRange.value));
+});
 
 function onCornersMoved(): void {
   unverify();
@@ -423,7 +548,10 @@ targetSelect.addEventListener("change", () => {
 
 function syncTarget(): void {
   if (!scan) return;
-  robotPicker.setTargets(scan.targets, targetsInput.checked);
+  robotPicker.setTargets(
+    scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })),
+    targetsInput.checked,
+  );
   const target = scan.targets[targetSelect.selectedIndex];
   robotPicker.setTarget(target?.cell ?? null, target?.colour ?? "any");
 }

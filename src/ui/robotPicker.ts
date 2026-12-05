@@ -18,6 +18,7 @@ export class RobotPicker {
   private targets: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any"; shape?: string }> = [];
   private showTargets = false;
   private pulse = 0;
+  private moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null = null;
   private pulseTimer: number | null = null;
   private quarters: readonly Quarter[] | null = null;
   private showPhoto = true;
@@ -96,6 +97,16 @@ export class RobotPicker {
     return { ...this.robots };
   }
 
+  setRobotsOnly(robots: Robots): void {
+    this.robots = { ...robots };
+    this.render();
+  }
+
+  setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void {
+    this.moving = moving;
+    this.render();
+  }
+
   render(): void {
     const ctx = this.canvas.getContext("2d");
     if (!ctx || !this.image) return;
@@ -160,7 +171,10 @@ export class RobotPicker {
       const placed = this.robots[color];
       const position = placed ?? this.parked[color];
       if (!position) continue;
-      const center = this.cellCenter(position);
+      const from = this.moving && this.moving.colour === color ? this.cellCenter(this.moving.from) : null;
+      const to = this.moving && this.moving.colour === color ? this.cellCenter(this.moving.to) : null;
+      const centre = this.cellCenter(position);
+      const center = from && to ? { x: from.x + (to.x - from.x) * this.moving!.t, y: from.y + (to.y - from.y) * this.moving!.t } : centre;
 
       ctx.beginPath();
       ctx.arc(center.x, center.y, cell * 0.32, 0, Math.PI * 2);
