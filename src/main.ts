@@ -1,4 +1,5 @@
 import { parseBoardWithQuarters } from "./cv/boardParser";
+import { detectBoardCorners } from "./cv/corners";
 import { warp } from "./cv/homography";
 import { TARGET_COLORS, type Board, type Target, type TargetColor } from "./solver/boardState";
 import type { SolveRequest, SolveResponse } from "./solver/solver";
@@ -7,6 +8,29 @@ import { CornerPicker } from "./ui/cornerPicker";
 import "./styles.css";
 
 const WORK_SIZE = 800;
+const DETECT_SIDE = 320;
+
+function initialCorners(image: HTMLImageElement): Array<{ x: number; y: number }> {
+  const width = image.naturalWidth;
+  const height = image.naturalHeight;
+  const scale = Math.min(1, DETECT_SIDE / Math.max(width, height));
+  const small = document.createElement("canvas");
+  small.width = Math.max(1, Math.round(width * scale));
+  small.height = Math.max(1, Math.round(height * scale));
+  const ctx = small.getContext("2d");
+  if (ctx) {
+    ctx.drawImage(image, 0, 0, small.width, small.height);
+    const found = detectBoardCorners(ctx.getImageData(0, 0, small.width, small.height));
+    if (found) return found.map(({ x, y }) => ({ x: (x / small.width) * width, y: (y / small.height) * height }));
+  }
+  const inset = 0.06;
+  return [
+    { x: width * inset, y: height * inset },
+    { x: width * (1 - inset), y: height * inset },
+    { x: width * (1 - inset), y: height * (1 - inset) },
+    { x: width * inset, y: height * (1 - inset) },
+  ];
+}
 
 function required<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -42,7 +66,7 @@ photoInput.addEventListener("change", () => {
   image.onload = () => {
     photoCanvas.hidden = false;
     picker?.destroy();
-    picker = new CornerPicker(photoCanvas, image);
+    picker = new CornerPicker(photoCanvas, image, initialCorners(image));
     scanButton.disabled = false;
     scanStatus.textContent = "Drag the four handles onto the board corners, then scan.";
     URL.revokeObjectURL(url);

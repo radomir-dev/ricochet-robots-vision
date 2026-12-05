@@ -8,8 +8,12 @@ export interface ReferenceSolution {
 
 let ready: Promise<unknown> | null = null;
 
-async function load(): Promise<void> {
-  if (!ready) ready = init();
+/**
+ * Loads the vendored build once. The browser passes nothing and the module
+ * fetches its own wasm; Node passes the bytes it read from disk.
+ */
+export async function initReference(bytes?: BufferSource): Promise<void> {
+  if (!ready) ready = bytes ? init(bytes as never) : init();
   await ready;
 }
 
@@ -18,7 +22,7 @@ async function load(): Promise<void> {
  * local search is measured against: same rules, mirrors included.
  */
 export async function solveWithReference(compact: string): Promise<ReferenceSolution | null> {
-  await load();
+  await initReference();
   const response = execute({ Solve: compact }) as { Solve?: { steps?: unknown[]; visited_states?: number } };
   const solution = response.Solve;
   if (!solution?.steps) return null;

@@ -1,7 +1,5 @@
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
-import { quarterApi } from "./tools/quarterApi.ts";
-import { reviewApi } from "./tools/reviewApi.ts";
 
 export default defineConfig({
   base: "./",
@@ -22,9 +20,10 @@ export default defineConfig({
         ],
       },
     }),
-    quarterApi(),
-    reviewApi(),
   ],
+  server: {
+    proxy: { "/api": "http://localhost:5175" },
+  },
   build: {
     rollupOptions: {
       input: {

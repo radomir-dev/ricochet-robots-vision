@@ -4,14 +4,16 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "review": "vite --open /review.html",
+    "dev": "node scripts/dev.mjs",
+    "review": "node scripts/dev.mjs /review.html",
+    "api": "tsx server/main.ts",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "preview": "node server/main.ts",
     "test": "vitest run"
   },
   "devDependencies": {
     "sharp": "^0.35.6",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0",

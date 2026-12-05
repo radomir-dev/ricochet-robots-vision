@@ -1,8 +1,5 @@
-import { detectBoardCorners } from "../cv/corners";
 import type { Point } from "../cv/homography";
 
-const INSET = 0.06;
-const DETECT_SIDE = 320;
 const MAX_ZOOM = 8;
 
 export class CornerPicker {
@@ -16,14 +13,12 @@ export class CornerPicker {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly image: HTMLImageElement,
+    corners: Point[],
     private readonly onChange?: () => void,
-    initialCorners?: Point[] | null,
   ) {
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
-    this.corners = initialCorners?.length === 4
-      ? initialCorners.map((corner) => ({ ...corner }))
-      : detectInitialCorners(image) ?? defaultCorners(canvas.width, canvas.height);
+    this.corners = corners.map((corner) => ({ ...corner }));
 
     const { signal } = this.listeners;
     canvas.addEventListener("wheel", (event) => this.onWheel(event), { signal, passive: false });
@@ -180,32 +175,6 @@ export class CornerPicker {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
-}
-
-function defaultCorners(width: number, height: number): Point[] {
-  return [
-    { x: width * INSET, y: height * INSET },
-    { x: width * (1 - INSET), y: height * INSET },
-    { x: width * (1 - INSET), y: height * (1 - INSET) },
-    { x: width * INSET, y: height * (1 - INSET) },
-  ];
-}
-
-function detectInitialCorners(image: HTMLImageElement): Point[] | null {
-  const scale = Math.min(1, DETECT_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
-  const width = Math.max(1, Math.round(image.naturalWidth * scale));
-  const height = Math.max(1, Math.round(image.naturalHeight * scale));
-  const small = document.createElement("canvas");
-  small.width = width;
-  small.height = height;
-  const ctx = small.getContext("2d");
-  if (!ctx) return null;
-  ctx.drawImage(image, 0, 0, width, height);
-  const found = detectBoardCorners(ctx.getImageData(0, 0, width, height));
-  if (!found) return null;
-  const sx = image.naturalWidth / width;
-  const sy = image.naturalHeight / height;
-  return found.map(({ x, y }) => ({ x: x * sx, y: y * sy }));
 }
 
 function clamp(value: number, min: number, max: number): number {
