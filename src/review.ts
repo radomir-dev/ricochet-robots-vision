@@ -61,7 +61,6 @@ const showPhoto = required<HTMLInputElement>("#show-photo");
 const removeInput = required<HTMLInputElement>("#remove");
 const verifiedInput = required<HTMLInputElement>("#verified");
 const targetsInput = required<HTMLInputElement>("#targets");
-const noBlackInput = required<HTMLInputElement>("#no-black");
 const solverAnchor = required<HTMLAnchorElement>("#solver-link");
 const solutionLabel = required<HTMLSpanElement>("#solution");
 const targetSelect = required<HTMLSelectElement>("#target");
@@ -86,7 +85,6 @@ let current = 0;
 let picker: CornerPicker | null = null;
 let scan: Scan | null = null;
 let robots: Board["robots"] = emptyRobots();
-let lastImage: ImageData | null = null;
 let detectedRobots: Board["robots"] | null = null;
 let dirty = false;
 let timer = 0;
@@ -165,7 +163,6 @@ async function rescan(corners?: Point[] | null): Promise<void> {
     robots = { ...result.board.robots };
     const saved = notes[samples[current].file]?.robots;
     if (saved) robots = { ...saved };
-    if (noBlackInput.checked) robots.black = null;
     await paint();
   } catch (error) {
     recognizedLabel.textContent = `Recognition failed: ${String(error)}`;
@@ -180,7 +177,6 @@ async function paint(): Promise<void> {
     robots,
   };
   const image = await warpedImage(scan.warped);
-  lastImage = image;
   robotPicker.setRobots(image, board, scan.grid, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
   fillTargets(scan.targets);
   targetSelect.selectedIndex = scan.chosen;
@@ -205,7 +201,7 @@ async function resolve(): Promise<void> {
   const target = scan.targets[targetSelect.selectedIndex] ?? scan.targets[0];
   if (!target) return;
   try {
-    const result = await api<{ link: string | null; solution: Solution | null; local?: boolean }>("/api/solve", {
+    const result = await api<{ link: string | null; solution: Solution | null; missing?: boolean }>("/api/solve", {
       board: {
         hWalls: Array.from(Uint16Array.from(scan.board.hWalls)),
         vWalls: Array.from(Uint16Array.from(scan.board.vWalls)),
@@ -214,7 +210,11 @@ async function resolve(): Promise<void> {
       quarters: scan.quarters,
       target,
     });
-    const label = result.solution ? `${result.solution.moves} moves${result.local ? " (local)" : ""}` : "no solution";
+    const label = result.solution
+      ? `${result.solution.moves} moves`
+      : result.missing
+        ? "place all five robots"
+        : "no solution";
     solutionLabel.textContent = label;
     solutionLabel.title = result.solution ? `${result.solution.visitedStates} states explored` : "";
     solverAnchor.hidden = !result.link;
@@ -429,25 +429,6 @@ function syncTarget(): void {
 }
 
 targetsInput.addEventListener("change", () => syncTarget());
-
-noBlackInput.addEventListener("change", () => {
-  robots.black = noBlackInput.checked ? null : (detectedRobots?.black ?? { x: 13, y: 15 });
-  detailPaint();
-  unverify();
-  scheduleSave();
-});
-
-function detailPaint(): void {
-  if (!scan || !lastImage) return;
-  const board: Board = {
-    hWalls: Uint16Array.from(scan.board.hWalls),
-    vWalls: Uint16Array.from(scan.board.vWalls),
-    robots,
-  };
-  robotPicker.setRobots(lastImage, board, scan.grid, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
-  syncTarget();
-  void resolve();
-}
 
 function insetCorners(width: number, height: number): Point[] {
   const inset = 0.06;
