@@ -157,7 +157,6 @@ function show(index: number): void {
   // Hide the previous sample behind a neutral cover while the next one loads.
   picker?.destroy();
   picker = null;
-  boardCover.hidden = false;
   player.setSolution(null);
   playback.hidden = true;
   solverAnchor.classList.add("absent");
@@ -166,21 +165,44 @@ function show(index: number): void {
   setSolving(true);
 
   const token = ++loadToken;
-  const image = new Image();
-  image.onload = () => {
-    if (token !== loadToken) return;
-    picker?.destroy();
-    const corners = entry?.corners ?? insetCorners(image.naturalWidth, image.naturalHeight);
-    picker = new CornerPicker(pickerCanvas, image, corners, onCornersMoved);
-    void rescan(entry?.corners ? picker.corners : null);
-  };
-  image.onerror = () => {
-    if (token === loadToken) {
-      nameLabel.textContent = `${sample.file} — failed to load`;
-      setSolving(false);
-    }
-  };
-  image.src = `/api/image/${encodeURIComponent(sample.file)}`;
+  const corners = entry?.corners ?? null;
+  const readyNow = imageCache.has(sample.file) && scanCache.has(scanKey(sample.file, corners));
+  if (!readyNow) boardCover.hidden = false;
+
+  loadImage(sample.file)
+    .then((image) => {
+      if (token !== loadToken) return;
+      picker?.destroy();
+      const initial = corners ?? insetCorners(image.naturalWidth, image.naturalHeight);
+      picker = new CornerPicker(pickerCanvas, image, initial, onCornersMoved);
+      void rescan(corners ? picker.corners : null);
+    })
+    .catch(() => {
+      if (token === loadToken) {
+        nameLabel.textContent = `${sample.file} — failed to load`;
+        setSolving(false);
+        boardCover.hidden = true;
+      }
+    });
+}
+
+const imageCache = new Map<string, HTMLImageElement>();
+const IMAGE_CACHE_LIMIT = 6;
+
+function loadImage(file: string): Promise<HTMLImageElement> {
+  const cached = imageCache.get(file);
+  if (cached) return Promise.resolve(cached);
+
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      imageCache.set(file, image);
+      while (imageCache.size > IMAGE_CACHE_LIMIT) imageCache.delete(imageCache.keys().next().value as string);
+      resolve(image);
+    };
+    image.onerror = () => reject(new Error("image failed"));
+    image.src = `/api/image/${encodeURIComponent(file)}`;
+  });
 }
 
 const scanCache = new Map<string, Scan>();
@@ -314,6 +336,7 @@ async function warm(file: string): Promise<void> {
   prefetchState.set(key, "warming");
   updatePrefetch();
   try {
+    await loadImage(file);
     const cached = await loadScan(file, corners);
     await warpedImage(cached.warped);
     const saved = notes[file]?.robots;
