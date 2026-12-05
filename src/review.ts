@@ -73,7 +73,6 @@ const targetsInput = required<HTMLInputElement>("#targets");
 const coordsInput = required<HTMLInputElement>("#coords");
 const solverAnchor = required<HTMLAnchorElement>("#solver-link");
 const fileInput = required<HTMLInputElement>("#file-input");
-const pickFileButton = required<HTMLButtonElement>("#pick-file");
 const pickLinkButton = required<HTMLButtonElement>("#pick-link");
 const pickCameraButton = required<HTMLButtonElement>("#pick-camera");
 const cameraDialog = required<HTMLDialogElement>("#camera");
@@ -534,7 +533,6 @@ function stopCamera(): void {
   if (cameraDialog.open) cameraDialog.close();
 }
 
-pickFileButton.addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", () => {
   const blob = firstImage(fileInput.files);
   fileInput.value = "";
