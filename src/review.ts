@@ -90,8 +90,10 @@ const stepList = required<HTMLOListElement>("#steps");
 
 const robotPicker = new RobotPicker(flatCanvas, () => {
   unverify();
+  const picked = robotPicker.getRobots();
   stopPlayback();
-  robots = robotPicker.getRobots();
+  robots = picked;
+  robotPicker.setRobotsOnly(picked);
   void resolve();
   scheduleSave();
 });
@@ -446,7 +448,7 @@ async function save(): Promise<void> {
     remove: removeInput.checked,
     verified: verifiedInput.checked,
     corners: picker ? picker.corners.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })) : null,
-    robots: detectedRobots ? { ...robots } : null,
+    robots: detectedRobots && !sameRobots(robots, detectedRobots) ? { ...robots } : null,
     detected: {
       corners: scan ? scan.corners.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })) : null,
       robots: detectedRobots,
@@ -472,6 +474,15 @@ function scheduleSave(): void {
   dirty = true;
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => void save(), 600);
+}
+
+function sameRobots(a: Board["robots"], b: Board["robots"]): boolean {
+  return (Object.keys(a) as RobotColor[]).every((colour) => {
+    const left = a[colour];
+    const right = b[colour];
+    if (!left || !right) return left === right;
+    return left.x === right.x && left.y === right.y;
+  });
 }
 
 function unverify(): void {
