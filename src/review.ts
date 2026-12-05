@@ -59,6 +59,10 @@ const cameraCancel = required<HTMLButtonElement>("#camera-cancel");
 
 const robotPicker = new RobotPicker(flatCanvas, () => {
   unverify();
+  if (lastBoard) {
+    lastBoard.robots = robotPicker.getRobots();
+    updateLink(lastBoard, lastQuarters);
+  }
   scheduleSave();
 });
 
@@ -292,7 +296,9 @@ function recognize(): void {
     : `${centerSymbol.shape === "vortex" ? "vortex" : `${centerSymbol.color} ${centerSymbol.shape}`} @ (${centerSymbol.cell.x},${centerSymbol.cell.y})`;
   const off = Math.max(Math.abs(centerOffset.x), Math.abs(centerOffset.y));
   const warning = off > 0.5 ? ` · ⚠ centre block off by ${off.toFixed(1)} cells — corners likely wrong` : "";
-  recognizedLabel.textContent = `${robotCount(board)}/5 robots · center: ${symbolLabel} · quarters: ${labels}${warning}`;
+  const missing = 5 - robotCount(board);
+  const hint = missing > 0 ? ` · drag the missing ${missing === 1 ? "robot" : "robots"} onto the board` : "";
+  recognizedLabel.textContent = `${robotCount(board)}/5 robots · center: ${symbolLabel} · quarters: ${labels}${warning}${hint}`;
 
   targets = boardTargets(quarters);
   fillTargets(targets);
