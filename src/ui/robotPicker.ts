@@ -147,22 +147,28 @@ export class RobotPicker {
     ctx.globalAlpha = 1;
 
     if (this.quarters) {
-      const corners = [
-        { x: block.x0, y: block.y0 },
-        { x: block.x1, y: block.y0 },
-        { x: block.x1, y: block.y1 },
-        { x: block.x0, y: block.y1 },
+      const thick = Math.min(block.x1 - block.x0, block.y1 - block.y0) * 0.11;
+      const long = Math.min(block.x1 - block.x0, block.y1 - block.y0) * 0.55;
+      const marks = [
+        { corner: { x: block.x0, y: block.y0 }, dx: 1, dy: 1 },
+        { corner: { x: block.x1, y: block.y0 }, dx: -1, dy: 1 },
+        { corner: { x: block.x1, y: block.y1 }, dx: -1, dy: -1 },
+        { corner: { x: block.x0, y: block.y1 }, dx: 1, dy: -1 },
       ];
-      const radius = Math.min(block.x1 - block.x0, block.y1 - block.y0) * 0.09;
       this.quarters.forEach((quarter, index) => {
-        const corner = corners[index];
-        if (!corner) return;
-        ctx.beginPath();
-        ctx.arc(corner.x, corner.y, radius, 0, Math.PI * 2);
+        const mark = marks[index];
+        if (!mark) return;
+        const { x, y } = mark.corner;
         ctx.fillStyle = ROBOT_COLORS_CSS[quarter.color];
-        ctx.fill();
-        ctx.lineWidth = Math.max(1.5, radius * 0.35);
         ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = Math.max(1, thick * 0.25);
+        ctx.beginPath();
+        ctx.rect(mark.dx > 0 ? x : x - long, mark.dy > 0 ? y - thick : y, long, thick);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.rect(mark.dx > 0 ? x - thick : x, mark.dy > 0 ? y : y - long, thick, long);
+        ctx.fill();
         ctx.stroke();
       });
     }
