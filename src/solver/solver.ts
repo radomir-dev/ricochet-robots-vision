@@ -33,13 +33,14 @@ export interface SolveResponse extends SolveResult {
 }
 
 const MAX_STATES = 500_000;
+const STRIDE = 256;
 
 export function solve(board: Board, target: Target, maxStates = MAX_STATES): SolveResult {
-  const placed = ROBOT_COLORS.map((color) => board.robots[color]);
-  if (placed.some((cell) => cell === null)) return { moves: null, states: 0 };
+  const order = ROBOT_COLORS.filter((color) => board.robots[color] !== null);
+  const goalRobot = order.indexOf(target.color);
+  if (goalRobot < 0) return { moves: null, states: 0 };
 
-  const start = placed.map((cell) => indexOf(cell as Cell));
-  const goalRobot = ROBOT_COLORS.indexOf(target.color);
+  const start = order.map((color) => indexOf(board.robots[color] as Cell));
   const goalIndex = indexOf(target.cell);
   if (start[goalRobot] === goalIndex) return { moves: [], states: 1 };
 
@@ -52,7 +53,7 @@ export function solve(board: Board, target: Target, maxStates = MAX_STATES): Sol
   const occupied = new Uint8Array(SIZE * SIZE);
 
   for (let head = 0; head < keys.length && seen.size <= maxStates; head++) {
-    const cells = decode(keys[head]);
+    const cells = decode(keys[head], order.length);
     occupied.fill(0);
     for (const index of cells) occupied[index] = 1;
 
@@ -74,7 +75,7 @@ export function solve(board: Board, target: Target, maxStates = MAX_STATES): Sol
         movedTo.push(to);
 
         if (robot === goalRobot && to === goalIndex) {
-          return { moves: buildPath(parents, movedRobot, movedFrom, movedTo, keys.length - 1), states: seen.size };
+          return { moves: buildPath(order, parents, movedRobot, movedFrom, movedTo, keys.length - 1), states: seen.size };
         }
       }
     }
@@ -92,6 +93,7 @@ function slide(board: Board, from: number, dir: Direction, occupied: Uint8Array)
 }
 
 function buildPath(
+  order: RobotColor[],
   parents: number[],
   movedRobot: number[],
   movedFrom: number[],
@@ -101,7 +103,7 @@ function buildPath(
   const moves: Move[] = [];
   for (let node = last; node > 0; node = parents[node]) {
     moves.push({
-      color: ROBOT_COLORS[movedRobot[node]],
+      color: order[movedRobot[node]],
       from: cellOf(movedFrom[node]),
       to: cellOf(movedTo[node]),
     });
@@ -110,9 +112,17 @@ function buildPath(
 }
 
 function encode(positions: number[]): number {
-  return (positions[0] | (positions[1] << 8) | (positions[2] << 16) | (positions[3] << 24)) >>> 0;
+  let key = 0;
+  for (let i = positions.length - 1; i >= 0; i--) key = key * STRIDE + positions[i];
+  return key;
 }
 
-function decode(key: number): number[] {
-  return [key & 255, (key >>> 8) & 255, (key >>> 16) & 255, (key >>> 24) & 255];
+function decode(key: number, count: number): number[] {
+  const positions: number[] = [];
+  let rest = key;
+  for (let i = 0; i < count; i++) {
+    positions.push(rest % STRIDE);
+    rest = Math.floor(rest / STRIDE);
+  }
+  return positions;
 }

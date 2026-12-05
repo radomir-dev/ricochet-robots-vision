@@ -1,0 +1,214 @@
+import { ROBOT_COLORS, SIZE, type Board, type Cell, type RobotColor } from "../solver/boardState";
+import { ROBOT_COLORS_CSS } from "./boardPreview";
+import type { CenterSymbol } from "../cv/centerSymbol";
+import type { Quarter } from "../cv/quarters";
+import { drawCenterSymbol } from "./symbolDraw";
+import { drawWalls, type GridLines } from "./wallDraw";
+
+type Robots = Board["robots"];
+
+export class RobotPicker {
+  private robots: Robots;
+  private board: Board | null = null;
+  private grid: GridLines | null = null;
+  private symbol: CenterSymbol | null = null;
+  private quarters: readonly Quarter[] | null = null;
+  private showPhoto = true;
+  private image: ImageData | null = null;
+  private drag: RobotColor | null = null;
+  private readonly listeners = new AbortController();
+  private parked = {} as Record<RobotColor, Cell>;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly onDrag: () => void,
+  ) {
+    const { signal } = this.listeners;
+    canvas.addEventListener("pointerdown", (event) => this.onDown(event), { signal });
+    canvas.addEventListener("pointermove", (event) => this.onMove(event), { signal });
+    canvas.addEventListener("pointerup", () => this.onUp(), { signal });
+    canvas.addEventListener("pointercancel", () => this.onUp(), { signal });
+    this.robots = emptyRobots();
+  }
+
+  destroy(): void {
+    this.listeners.abort();
+  }
+
+  setShowPhoto(show: boolean): void {
+    this.showPhoto = show;
+    this.render();
+  }
+
+  setRobots(
+    image: ImageData,
+    board: Board,
+    grid?: GridLines,
+    symbol?: CenterSymbol | null,
+    quarters?: readonly Quarter[] | null,
+  ): void {
+    this.image = image;
+    this.board = board;
+    this.grid = grid ?? null;
+    this.symbol = symbol ?? null;
+    this.quarters = quarters ?? null;
+    this.canvas.width = image.width;
+    this.canvas.height = image.height;
+    this.robots = { ...board.robots };
+    ROBOT_COLORS.forEach((color, index) => {
+      if (this.robots[color] === null && !this.parked[color]) {
+        this.parked[color] = { x: 1 + index * 3, y: SIZE - 1 };
+      }
+    });
+    this.render();
+  }
+
+  getRobots(): Robots {
+    return { ...this.robots };
+  }
+
+  render(): void {
+    const ctx = this.canvas.getContext("2d");
+    if (!ctx || !this.image) return;
+    const size = this.canvas.width;
+    const cell = size / SIZE;
+
+    if (this.showPhoto) {
+      ctx.putImageData(this.image, 0, 0);
+    } else {
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillRect(0, 0, size, size);
+    }
+
+    const gx = (index: number): number => this.grid?.xs[index] ?? index * cell;
+    const gy = (index: number): number => this.grid?.ys[index] ?? index * cell;
+
+    ctx.strokeStyle = this.showPhoto ? "rgba(148, 163, 184, 0.25)" : "#cbd5e1";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < SIZE; i++) {
+      ctx.beginPath();
+      ctx.moveTo(gx(i), 0);
+      ctx.lineTo(gx(i), size);
+      ctx.moveTo(0, gy(i));
+      ctx.lineTo(size, gy(i));
+      ctx.stroke();
+    }
+
+    if (this.board) {
+      drawWalls(ctx, this.board, cell, this.showPhoto ? "rgba(14, 165, 233, 0.85)" : "#334155", 0.18, {
+        grid: this.grid ?? undefined,
+        skipCenterCross: true,
+      });
+    }
+    ctx.globalAlpha = 0.85;
+    const block = { x0: gx(7), y0: gy(7), x1: gx(9), y1: gy(9) };
+    drawCenterSymbol(ctx, this.symbol, block, ROBOT_COLORS_CSS);
+    ctx.globalAlpha = 1;
+
+    if (this.quarters) {
+      const corners = [
+        { x: block.x0, y: block.y0 },
+        { x: block.x1, y: block.y0 },
+        { x: block.x1, y: block.y1 },
+        { x: block.x0, y: block.y1 },
+      ];
+      const radius = Math.min(block.x1 - block.x0, block.y1 - block.y0) * 0.09;
+      this.quarters.forEach((quarter, index) => {
+        const corner = corners[index];
+        if (!corner) return;
+        ctx.beginPath();
+        ctx.arc(corner.x, corner.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = ROBOT_COLORS_CSS[quarter.color];
+        ctx.fill();
+        ctx.lineWidth = Math.max(1.5, radius * 0.35);
+        ctx.strokeStyle = "#0f172a";
+        ctx.stroke();
+      });
+    }
+
+    for (const color of ROBOT_COLORS) {
+      const placed = this.robots[color];
+      const position = placed ?? this.parked[color];
+      if (!position) continue;
+      const center = this.cellCenter(position);
+
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, cell * 0.32, 0, Math.PI * 2);
+      ctx.fillStyle = ROBOT_COLORS_CSS[color];
+      ctx.globalAlpha = placed ? 0.85 : 0.4;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = Math.max(2, cell * 0.05);
+      ctx.strokeStyle = placed ? "#f8fafc" : "#94a3b8";
+      ctx.setLineDash(placed ? [] : [cell * 0.12, cell * 0.1]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  private onDown(event: PointerEvent): void {
+    const cell = this.canvas.width / SIZE;
+    const point = this.toCanvas(event);
+    let nearest: RobotColor | null = null;
+    let best = cell * 0.9;
+
+    for (const color of ROBOT_COLORS) {
+      const position = this.robots[color] ?? this.parked[color];
+      if (!position) continue;
+      const center = this.cellCenter(position);
+      const distance = Math.hypot(center.x - point.x, center.y - point.y);
+      if (distance < best) {
+        best = distance;
+        nearest = color;
+      }
+    }
+    if (!nearest) return;
+
+    this.robots[nearest] = this.robots[nearest] ?? { ...this.parked[nearest] };
+    this.drag = nearest;
+    try {
+      this.canvas.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic events have no capture handle; dragging still works.
+    }
+    this.render();
+  }
+
+  private onMove(event: PointerEvent): void {
+    if (!this.drag) return;
+    const point = this.toCanvas(event);
+    const cell = this.canvas.width / SIZE;
+    const x = Math.min(SIZE - 1, Math.max(0, Math.floor(point.x / cell)));
+    const y = Math.min(SIZE - 1, Math.max(0, Math.floor(point.y / cell)));
+    if ((x === 7 || x === 8) && (y === 7 || y === 8)) return;
+    this.robots[this.drag] = { x, y };
+    this.render();
+  }
+
+  private onUp(): void {
+    if (!this.drag) return;
+    this.drag = null;
+    this.onDrag();
+  }
+
+  private cellCenter(position: Cell): { x: number; y: number } {
+    const cell = this.canvas.width / SIZE;
+    const left = this.grid?.xs[position.x] ?? position.x * cell;
+    const right = this.grid?.xs[position.x + 1] ?? (position.x + 1) * cell;
+    const top = this.grid?.ys[position.y] ?? position.y * cell;
+    const bottom = this.grid?.ys[position.y + 1] ?? (position.y + 1) * cell;
+    return { x: (left + right) / 2, y: (top + bottom) / 2 };
+  }
+
+  private toCanvas(event: PointerEvent): { x: number; y: number } {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * this.canvas.width,
+      y: ((event.clientY - rect.top) / rect.height) * this.canvas.height,
+    };
+  }
+}
+
+function emptyRobots(): Robots {
+  return { red: null, yellow: null, green: null, blue: null, black: null };
+}

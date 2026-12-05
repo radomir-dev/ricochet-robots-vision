@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "review": "vite --open /review.html",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run"
   },
   "devDependencies": {
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0",

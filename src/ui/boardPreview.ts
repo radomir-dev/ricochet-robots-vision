@@ -1,3 +1,4 @@
+import type { CenterSymbol } from "../cv/centerSymbol";
 import {
   ROBOT_COLORS,
   SIZE,
@@ -7,17 +8,21 @@ import {
   type Target,
 } from "../solver/boardState";
 import type { Move } from "../solver/solver";
+import { drawCenterSymbol } from "./symbolDraw";
+import { drawWalls } from "./wallDraw";
 
 export const ROBOT_COLORS_CSS: Record<RobotColor, string> = {
   red: "#ef4444",
   yellow: "#eab308",
   green: "#22c55e",
   blue: "#3b82f6",
+  black: "#1e293b",
 };
 
 export class BoardPreview {
   board: Board | null = null;
   target: Target | null = null;
+  centerSymbol: CenterSymbol | null = null;
   path: Move[] = [];
   onPick?: (cell: Cell) => void;
 
@@ -32,6 +37,11 @@ export class BoardPreview {
     this.board = board;
     this.path = [];
     this.target = null;
+    this.render();
+  }
+
+  setCenterSymbol(symbol: CenterSymbol | null): void {
+    this.centerSymbol = symbol;
     this.render();
   }
 
@@ -78,35 +88,11 @@ export class BoardPreview {
       ctx.stroke();
     }
 
-    if (this.board) this.drawWalls(ctx, this.board, cell);
+    if (this.board) drawWalls(ctx, this.board, cell, "#334155", 0.14, { skipCenterCross: true });
+    drawCenterSymbol(ctx, this.centerSymbol, { x0: 7 * cell, y0: 7 * cell, x1: 9 * cell, y1: 9 * cell }, ROBOT_COLORS_CSS);
     if (this.target) this.drawTarget(ctx, this.target, cell);
     if (this.board) this.drawRobots(ctx, this.board, cell);
     if (this.path.length) this.drawPath(ctx, this.path, cell);
-  }
-
-  private drawWalls(ctx: CanvasRenderingContext2D, board: Board, cell: number): void {
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = Math.max(3, cell * 0.14);
-    ctx.lineCap = "square";
-
-    for (let row = 0; row <= SIZE; row++) {
-      for (let x = 0; x < SIZE; x++) {
-        if (!(board.hWalls[row] & (1 << x))) continue;
-        ctx.beginPath();
-        ctx.moveTo(x * cell, row * cell);
-        ctx.lineTo((x + 1) * cell, row * cell);
-        ctx.stroke();
-      }
-    }
-    for (let col = 0; col <= SIZE; col++) {
-      for (let y = 0; y < SIZE; y++) {
-        if (!(board.vWalls[col] & (1 << y))) continue;
-        ctx.beginPath();
-        ctx.moveTo(col * cell, y * cell);
-        ctx.lineTo(col * cell, (y + 1) * cell);
-        ctx.stroke();
-      }
-    }
   }
 
   private drawTarget(ctx: CanvasRenderingContext2D, target: Target, cell: number): void {
@@ -128,7 +114,7 @@ export class BoardPreview {
       ctx.fillStyle = ROBOT_COLORS_CSS[color];
       ctx.fill();
       ctx.lineWidth = Math.max(2, cell * 0.06);
-      ctx.strokeStyle = "#0f172a";
+      ctx.strokeStyle = color === "black" ? "#e2e8f0" : "#0f172a";
       ctx.stroke();
     }
   }
@@ -163,3 +149,4 @@ export class BoardPreview {
 export function robotCount(board: Board): number {
   return ROBOT_COLORS.filter((color) => board.robots[color] !== null).length;
 }
+

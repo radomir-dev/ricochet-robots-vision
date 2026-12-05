@@ -52,6 +52,17 @@ site's default demo game, not a stored puzzle.
 ## Mapping to our model
 
 Our `Board` stores the transpose: `hWalls[row]` bit `x` and `vWalls[col]` bit `y`, with
-bounds treated as walls instead of stored border bits. Converting needs a transposed
-rebuild plus an explicit "bit 0 = border" mask, and mirror support does not exist in our
-model at all — the base game has none.
+bounds treated as walls instead of stored border bits. Converting therefore folds row 16
+and column 16 into bit 0 (`bit row & 15`) and always sets bit 0, which is the shared outer
+border.
+
+Mirrors are not detected from the photo: they are part of the quarter tile, so the four
+matched quarters carry their two mirrors each, rotated into board coordinates the same
+way as walls (the lean flips on odd quarter rotations).
+
+The target position is the cell of the detected centre symbol, not the board centre: a
+symbol sits inside one cell of the centre block, and which one moves with the quarter
+rotation. A vortex is `robot = 255` (any), otherwise the robot index of its colour.
+
+Round-trip check: feeding our payload to the reference `Game::identify_quadrant` returns
+exactly the four quarters we recognised, mirrors included.

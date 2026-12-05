@@ -1,7 +1,10 @@
 export const SIZE = 16;
 
-export const ROBOT_COLORS = ["red", "yellow", "green", "blue"] as const;
+export const ROBOT_COLORS = ["red", "yellow", "green", "blue", "black"] as const;
 export type RobotColor = (typeof ROBOT_COLORS)[number];
+
+export const TARGET_COLORS = ["red", "yellow", "green", "blue"] as const;
+export type TargetColor = (typeof TARGET_COLORS)[number];
 
 export type Direction = 0 | 1 | 2 | 3;
 
@@ -11,7 +14,7 @@ export interface Cell {
 }
 
 export interface Target {
-  color: RobotColor;
+  color: TargetColor;
   cell: Cell;
 }
 
@@ -34,7 +37,7 @@ export function createBoard(): Board {
   return {
     hWalls: new Uint16Array(SIZE + 1),
     vWalls: new Uint16Array(SIZE + 1),
-    robots: { red: null, yellow: null, green: null, blue: null },
+    robots: { red: null, yellow: null, green: null, blue: null, black: null },
   };
 }
 

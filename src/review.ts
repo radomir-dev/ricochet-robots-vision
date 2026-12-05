@@ -1,0 +1,299 @@
+import "./styles.css";
+import "./review.css";
+import { parseBoardWithQuarters } from "./cv/boardParser";
+import type { Quarter } from "./cv/quarters";
+import { boardTargets, locateTarget, solverLink, type BoardTarget } from "./cv/shareLink";
+import { warp, type Point } from "./cv/homography";
+import type { Board } from "./solver/boardState";
+import { robotCount } from "./ui/boardPreview";
+import { CornerPicker } from "./ui/cornerPicker";
+import { RobotPicker } from "./ui/robotPicker";
+
+const WORK_SIZE = 800;
+
+interface Sample {
+  file: string;
+  created?: string;
+}
+
+interface Detected {
+  corners: Point[] | null;
+  robots: Board["robots"] | null;
+}
+
+interface Note {
+  note: string;
+  remove?: boolean;
+  verified?: boolean;
+  corners: Point[] | null;
+  robots?: Board["robots"] | null;
+  detected?: Detected | null;
+  updatedAt?: string;
+}
+
+const pickerCanvas = required<HTMLCanvasElement>("#picker");
+const flatCanvas = required<HTMLCanvasElement>("#flat");
+
+const nameLabel = required<HTMLParagraphElement>("#sample-name");
+const counter = required<HTMLSpanElement>("#counter");
+const recognizedLabel = required<HTMLParagraphElement>("#recognized");
+const prevButton = required<HTMLButtonElement>("#prev");
+const nextButton = required<HTMLButtonElement>("#next");
+const saveStatus = required<HTMLSpanElement>("#save-status");
+const showPhoto = required<HTMLInputElement>("#show-photo");
+const removeInput = required<HTMLInputElement>("#remove");
+const verifiedInput = required<HTMLInputElement>("#verified");
+const solverAnchor = required<HTMLAnchorElement>("#solver-link");
+const targetSelect = required<HTMLSelectElement>("#target");
+
+const robotPicker = new RobotPicker(flatCanvas, () => {
+  unverify();
+  scheduleSave();
+});
+
+let samples: Sample[] = [];
+let notes: Record<string, Note> = {};
+let current = 0;
+let picker: CornerPicker | null = null;
+let detectedRobots: Board["robots"] | null = null;
+let detectedCorners: Point[] | null = null;
+const imageCache = new Map<string, HTMLImageElement>();
+const CACHE_LIMIT = 8;
+let dirty = false;
+let timer = 0;
+let saveTimer = 0;
+let loadToken = 0;
+
+function required<T extends Element>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) throw new Error(`${selector} is missing from the page`);
+  return element;
+}
+
+async function boot(): Promise<void> {
+  samples = await fetch("/api/samples").then((response) => response.json() as Promise<Sample[]>);
+  const requested = Number.parseInt(new URLSearchParams(location.search).get("sample") ?? "1", 10);
+  show(Number.isFinite(requested) ? requested - 1 : 0);
+  notes = await fetch("/api/notes").then((response) => response.json() as Promise<Record<string, Note>>);
+  if (notes[samples[current].file]) show(current);
+}
+
+function loadImage(file: string): Promise<HTMLImageElement> {
+  const cached = imageCache.get(file);
+  if (cached) return Promise.resolve(cached);
+
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      imageCache.set(file, image);
+      while (imageCache.size > CACHE_LIMIT) {
+        const oldest = imageCache.keys().next().value;
+        if (oldest === undefined) break;
+        imageCache.delete(oldest);
+      }
+      resolve(image);
+    };
+    image.onerror = () => reject(new Error(`Could not load ${file}`));
+    image.src = `/api/image/${encodeURIComponent(file)}`;
+  });
+}
+
+function prefetchAround(index: number): void {
+  const neighbours = [index + 1, index - 1, index + 2, index - 2]
+    .filter((i) => i >= 0 && i < samples.length)
+    .map((i) => samples[i].file);
+
+  const run = (): void => {
+    for (const file of neighbours) {
+      if (!imageCache.has(file)) void loadImage(file).catch(() => undefined);
+    }
+  };
+  const idle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => void }).requestIdleCallback;
+  if (idle) idle(run, { timeout: 2000 });
+  else window.setTimeout(run, 300);
+}
+
+function show(index: number): void {
+  if (!samples.length) return;
+  current = Math.min(Math.max(index, 0), samples.length - 1);
+  const sample = samples[current];
+  const entry = notes[sample.file];
+
+  nameLabel.textContent = sample.file + (sample.created ? ` · ${sample.created.slice(0, 10)}` : "");
+  counter.textContent = `${current + 1} / ${samples.length}`;
+  const url = new URL(location.href);
+  url.searchParams.set("sample", String(current + 1));
+  history.replaceState(null, "", url);
+  prevButton.disabled = current === 0;
+  nextButton.disabled = current === samples.length - 1;
+  removeInput.checked = entry?.remove ?? false;
+  verifiedInput.checked = entry?.verified ?? false;
+  document.body.classList.toggle("marked-remove", removeInput.checked);
+  window.clearTimeout(saveTimer);
+  dirty = false;
+  saveStatus.textContent = "";
+  recognizedLabel.textContent = "";
+
+  const token = ++loadToken;
+  loadImage(sample.file)
+    .then((image) => {
+      if (token !== loadToken) return;
+      picker?.destroy();
+      picker = new CornerPicker(pickerCanvas, image, onCornersMoved, entry?.corners);
+      detectedCorners = picker.corners.map(({ x, y }) => ({ x, y }));
+      recognize();
+      prefetchAround(current);
+    })
+    .catch(() => {
+      if (token === loadToken) nameLabel.textContent = `${sample.file} — failed to load`;
+    });
+}
+
+function onCornersMoved(): void {
+  unverify();
+  window.clearTimeout(timer);
+  timer = window.setTimeout(recognize, 150);
+  scheduleSave();
+}
+
+function recognize(): void {
+  if (!picker) return;
+
+  let warped: ImageData;
+  try {
+    warped = warp(picker.sourceImageData(), picker.corners, WORK_SIZE);
+  } catch {
+    recognizedLabel.textContent = "Corners overlap — recognition skipped.";
+    return;
+  }
+
+  const { board, quarters, centerSymbol, centerOffset, grid } = parseBoardWithQuarters(warped);
+  detectedRobots = { ...board.robots };
+  const savedRobots = notes[samples[current].file]?.robots;
+  if (savedRobots) board.robots = { ...savedRobots };
+  robotPicker.setRobots(warped, board, grid, centerSymbol, quarters);
+
+  const labels = quarters.map((q) => q.id).join(" · ");
+  const symbolLabel = !centerSymbol
+    ? "none"
+    : `${centerSymbol.shape === "vortex" ? "vortex" : `${centerSymbol.color} ${centerSymbol.shape}`} @ (${centerSymbol.cell.x},${centerSymbol.cell.y})`;
+  const off = Math.max(Math.abs(centerOffset.x), Math.abs(centerOffset.y));
+  const warning = off > 0.5 ? ` · ⚠ centre block off by ${off.toFixed(1)} cells — corners likely wrong` : "";
+  recognizedLabel.textContent = `${robotCount(board)}/5 robots · center: ${symbolLabel} · quarters: ${labels}${warning}`;
+
+  targets = boardTargets(quarters);
+  fillTargets(targets);
+  const found = centerSymbol
+    ? locateTarget(quarters, centerSymbol.color === "vortex" ? "any" : centerSymbol.color, centerSymbol.shape)
+    : null;
+  if (found) {
+    const index = targets.findIndex((target) => target.label === found.label && target.cell.x === found.cell.x && target.cell.y === found.cell.y);
+    if (index >= 0) targetSelect.selectedIndex = index;
+  }
+  updateLink(board, quarters);
+}
+
+let targets: BoardTarget[] = [];
+let lastBoard: Board | null = null;
+let lastQuarters: readonly Quarter[] = [];
+
+function fillTargets(list: BoardTarget[]): void {
+  const wanted = list.map((target) => `${target.label}@${target.cell.x},${target.cell.y}`);
+  const have = Array.from(targetSelect.options, (option) => option.value);
+  if (wanted.join("|") === have.join("|")) return;
+
+  const previous = targetSelect.value;
+  targetSelect.replaceChildren();
+  list.forEach((target, i) => {
+    const option = document.createElement("option");
+    option.value = `${target.label}@${target.cell.x},${target.cell.y}`;
+    option.textContent = `${target.label} (${target.cell.x},${target.cell.y})`;
+    option.dataset.index = String(i);
+    targetSelect.append(option);
+  });
+  const keep = wanted.indexOf(previous);
+  targetSelect.selectedIndex = keep >= 0 ? keep : 0;
+}
+
+function updateLink(board: Board, quarters: readonly Quarter[]): void {
+  lastBoard = board;
+  lastQuarters = quarters;
+  const chosen = targets[Number(targetSelect.selectedIndex)] ?? null;
+  const link = solverLink(board, quarters, chosen);
+  solverAnchor.hidden = link === null;
+  if (link) solverAnchor.href = link;
+}
+
+targetSelect.addEventListener("change", () => {
+  if (lastBoard) updateLink(lastBoard, lastQuarters);
+});
+
+async function save(): Promise<void> {
+  const sample = samples[current];
+  if (!sample) return;
+  const payload = {
+    file: sample.file,
+    note: notes[sample.file]?.note ?? "",
+    remove: removeInput.checked,
+    verified: verifiedInput.checked,
+    corners: picker ? picker.corners.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })) : null,
+    robots: detectedRobots ? robotPicker.getRobots() : null,
+    detected: {
+      corners: detectedCorners ? detectedCorners.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })) : null,
+      robots: detectedRobots,
+    },
+  };
+
+  saveStatus.textContent = "Saving…";
+  try {
+    const response = await fetch("/api/notes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) throw new Error(await response.text());
+    notes[sample.file] = { ...payload, updatedAt: new Date().toISOString() };
+    dirty = false;
+    saveStatus.textContent = "Saved";
+  } catch (error) {
+    saveStatus.textContent = `Save failed: ${String(error)}`;
+  }
+}
+
+async function go(step: number): Promise<void> {
+  if (dirty) await save();
+
+  if (current + step >= 0 && current + step < samples.length) show(current + step);
+}
+
+removeInput.addEventListener("change", () => {
+  document.body.classList.toggle("marked-remove", removeInput.checked);
+  scheduleSave();
+});
+
+verifiedInput.addEventListener("change", () => scheduleSave());
+
+function unverify(): void {
+  verifiedInput.checked = false;
+}
+
+showPhoto.addEventListener("change", () => {
+  robotPicker.setShowPhoto(showPhoto.checked);
+});
+
+function scheduleSave(): void {
+  dirty = true;
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => void save(), 600);
+}
+prevButton.addEventListener("click", () => void go(-1));
+nextButton.addEventListener("click", () => void go(1));
+
+window.addEventListener("keydown", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) return;
+  if (event.key === "ArrowRight") void go(1);
+  if (event.key === "ArrowLeft") void go(-1);
+});
+
+void boot();

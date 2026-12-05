@@ -1,6 +1,6 @@
-import { parseBoard } from "./cv/boardParser";
+import { parseBoardWithQuarters } from "./cv/boardParser";
 import { warp } from "./cv/homography";
-import { ROBOT_COLORS, type Board, type RobotColor, type Target } from "./solver/boardState";
+import { TARGET_COLORS, type Board, type Target, type TargetColor } from "./solver/boardState";
 import type { SolveRequest, SolveResponse } from "./solver/solver";
 import { BoardPreview, ROBOT_COLORS_CSS, robotCount } from "./ui/boardPreview";
 import { CornerPicker } from "./ui/cornerPicker";
@@ -31,7 +31,7 @@ const worker = new Worker(new URL("./solver/solver.worker.ts", import.meta.url),
 let picker: CornerPicker | null = null;
 let board: Board | null = null;
 let target: Target | null = null;
-let selectedColor: RobotColor = "red";
+let selectedColor: TargetColor = "red";
 let requestId = 0;
 
 photoInput.addEventListener("change", () => {
@@ -41,6 +41,7 @@ photoInput.addEventListener("change", () => {
   const image = new Image();
   image.onload = () => {
     photoCanvas.hidden = false;
+    picker?.destroy();
     picker = new CornerPicker(photoCanvas, image);
     scanButton.disabled = false;
     scanStatus.textContent = "Drag the four handles onto the board corners, then scan.";
@@ -50,12 +51,11 @@ photoInput.addEventListener("change", () => {
 });
 
 scanButton.addEventListener("click", () => {
-  const context = photoCanvas.getContext("2d");
-  if (!picker || !context) return;
+  if (!picker) return;
 
   let flat: ImageData;
   try {
-    flat = warp(context.getImageData(0, 0, photoCanvas.width, photoCanvas.height), picker.corners, WORK_SIZE);
+    flat = warp(picker.sourceImageData(), picker.corners, WORK_SIZE);
   } catch {
     scanStatus.textContent = "The corners overlap — drag them apart and scan again.";
     return;
@@ -65,16 +65,22 @@ scanButton.addEventListener("click", () => {
   flatCanvas.height = WORK_SIZE;
   flatCanvas.getContext("2d")?.putImageData(flat, 0, 0);
 
-  board = parseBoard(flat);
+  const parsed = parseBoardWithQuarters(flat);
+  board = parsed.board;
   target = null;
   preview.setBoard(board);
+  preview.setCenterSymbol(parsed.centerSymbol);
   boardStep.hidden = false;
   solveStatus.textContent = "";
-  scanStatus.textContent = `Detected ${robotCount(board)} of 4 robots. Tighten the corners and rescan if the board preview looks wrong.`;
+  const symbol = parsed.centerSymbol;
+  const symbolLabel = !symbol ? "none" : symbol.shape === "vortex" ? "vortex" : `${symbol.color} ${symbol.shape}`;
+  const off = Math.max(Math.abs(parsed.centerOffset.x), Math.abs(parsed.centerOffset.y));
+  const warning = off > 0.5 ? ` The centre block sits ${off.toFixed(1)} cells off centre, so the corners are probably wrong — drag them and rescan.` : "";
+  scanStatus.textContent = `Detected ${robotCount(board)} of 5 robots · center: ${symbolLabel}.${warning}`;
   updateControls();
 });
 
-for (const color of ROBOT_COLORS) {
+for (const color of TARGET_COLORS) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "swatch";
@@ -104,7 +110,8 @@ preview.onPick = (cell) => {
 
 solveButton.addEventListener("click", () => {
   if (!board || !target) return;
-  if (robotCount(board) < 4) {
+  const missing = TARGET_COLORS.some((color) => board!.robots[color] === null);
+  if (missing) {
     solveStatus.textContent = "All four robots must be visible — tighten the corners and rescan.";
     return;
   }

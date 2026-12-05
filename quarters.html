@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1017" />
+    <title>Ricochet Robots — Quarter review</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <main class="review">
+      <header class="review-head">
+        <div>
+          <h1>Quarter review</h1>
+          <p id="shot-name" class="hint">Loading quarters…</p>
+        </div>
+        <div class="nav">
+          <span id="save-status" class="hint"></span>
+          <label class="toggle"><input id="overlay" type="checkbox" checked /> Grid + targets</label>
+          <label class="toggle"><input id="verified" type="checkbox" /> Verified</label>
+          <button id="prev" type="button">← Prev</button>
+          <span id="counter" class="counter">–</span>
+          <button id="next" type="button">Next →</button>
+        </div>
+      </header>
+
+      <section class="compare">
+        <div class="column">
+          <div class="canvas-box">
+            <canvas id="photo" class="photo" width="800" height="800"></canvas>
+          </div>
+          <p class="hint">Click a cell to place the selected colour.</p>
+        </div>
+
+        <div class="column">
+          <div class="canvas-box">
+            <canvas id="model" class="flat" width="560" height="560"></canvas>
+          </div>
+          <p class="hint">
+            Model of <select id="quarter"></select>
+          </p>
+          <div id="colours" class="palette"></div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/quarters.ts"></script>
+  </body>
+</html>

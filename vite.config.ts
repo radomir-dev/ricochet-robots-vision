@@ -1,5 +1,7 @@
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { quarterApi } from "./tools/quarterApi.ts";
+import { reviewApi } from "./tools/reviewApi.ts";
 
 export default defineConfig({
   base: "./",
@@ -20,5 +22,16 @@ export default defineConfig({
         ],
       },
     }),
+    quarterApi(),
+    reviewApi(),
   ],
+  build: {
+    rollupOptions: {
+      input: {
+        main: "index.html",
+        review: "review.html",
+        quarters: "quarters.html",
+      },
+    },
+  },
 });
