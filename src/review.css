@@ -77,6 +77,17 @@ main.review {
   cursor: pointer;
 }
 
+.steps .move-colour {
+  font-weight: 600;
+}
+
+.steps .move-arrow {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: -3px;
+}
+
 .steps li.active {
   background: rgba(96, 165, 250, 0.22);
   color: #f8fafc;

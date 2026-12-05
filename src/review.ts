@@ -4,7 +4,7 @@ import type { Board, Cell, RobotColor } from "./solver/boardState";
 import type { CenterSymbol } from "./cv/centerSymbol";
 import type { Point } from "./cv/homography";
 import type { Quarter } from "./cv/quarters";
-import { robotCount } from "./ui/boardPreview";
+import { ROBOT_COLORS_CSS, robotCount } from "./ui/boardPreview";
 import { CornerPicker } from "./ui/cornerPicker";
 import { RobotPicker } from "./ui/robotPicker";
 
@@ -272,8 +272,17 @@ function setSolution(solution: Solution | null): void {
   playback.hidden = steps.length === 0;
   stepList.replaceChildren();
   steps.forEach((step, index) => {
+    const colour = ROBOT_ORDER[step.robot];
     const item = document.createElement("li");
-    item.textContent = `${index + 1}. ${ROBOT_ORDER[step.robot]} ${ARROWS[step.direction] ?? step.direction}`;
+    const name = document.createElement("span");
+    name.className = "move-colour";
+    name.style.color = ROBOT_COLORS_CSS[colour];
+    name.textContent = colour;
+    const arrow = document.createElement("span");
+    arrow.className = "move-arrow";
+    arrow.style.color = ROBOT_COLORS_CSS[colour];
+    arrow.textContent = ARROWS[step.direction] ?? step.direction;
+    item.append(`${index + 1}. `, name, " ", arrow);
     item.addEventListener("click", () => {
       stopPlayback();
       void goTo(index + 1, false);
