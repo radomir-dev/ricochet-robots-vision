@@ -69,8 +69,6 @@ const removeInput = required<HTMLInputElement>("#remove");
 const verifiedInput = required<HTMLInputElement>("#verified");
 const targetsInput = required<HTMLInputElement>("#targets");
 const solverAnchor = required<HTMLAnchorElement>("#solver-link");
-const solutionLabel = required<HTMLSpanElement>("#solution");
-const targetSelect = required<HTMLSelectElement>("#target");
 const fileInput = required<HTMLInputElement>("#file-input");
 const pickFileButton = required<HTMLButtonElement>("#pick-file");
 const pickLinkButton = required<HTMLButtonElement>("#pick-link");
@@ -194,8 +192,6 @@ async function paint(): Promise<void> {
   };
   const image = await warpedImage(scan.warped);
   robotPicker.setRobots(image, board, scan.grid, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
-  fillTargets(scan.targets);
-  targetSelect.selectedIndex = scan.chosen;
   syncTarget();
 
   const labels = scan.quarters.map((q) => q.id).join(" · ");
@@ -214,7 +210,7 @@ async function paint(): Promise<void> {
 
 async function resolve(): Promise<void> {
   if (!scan) return;
-  const target = scan.targets[targetSelect.selectedIndex] ?? scan.targets[0];
+  const target = scan.targets[scan.chosen] ?? scan.targets[0];
   if (!target) return;
   try {
     const result = await api<{ link: string | null; solution: Solution | null; missing?: boolean }>("/api/solve", {
@@ -226,18 +222,10 @@ async function resolve(): Promise<void> {
       quarters: scan.quarters,
       target,
     });
-    const label = result.solution
-      ? `${result.solution.moves} moves`
-      : result.missing
-        ? "place all five robots"
-        : "no solution";
-    solutionLabel.textContent = label;
-    solutionLabel.title = result.solution ? `${result.solution.visitedStates} states explored` : "";
     solverAnchor.hidden = !result.link;
     if (result.link) solverAnchor.href = result.link;
     setSolution(result.solution);
   } catch (error) {
-    solutionLabel.textContent = "solver failed";
     console.error(error);
   }
 }
@@ -264,22 +252,6 @@ function warpedImage(source: string): Promise<ImageData> {
     image.onerror = () => reject(new Error("warped image failed"));
     image.src = source;
   });
-}
-
-function fillTargets(list: Target[]): void {
-  const wanted = list.map((target) => `${target.label}@${target.cell.x},${target.cell.y}`);
-  const have = Array.from(targetSelect.options, (option) => option.value);
-  if (wanted.join("|") === have.join("|")) return;
-  const previous = targetSelect.value;
-  targetSelect.replaceChildren();
-  for (const target of list) {
-    const option = document.createElement("option");
-    option.value = `${target.label}@${target.cell.x},${target.cell.y}`;
-    option.textContent = `${target.label} (${target.cell.x},${target.cell.y})`;
-    targetSelect.append(option);
-  }
-  const keep = wanted.indexOf(previous);
-  targetSelect.selectedIndex = keep >= 0 ? keep : 0;
 }
 
 const ROBOT_ORDER: RobotColor[] = ["black", "red", "green", "yellow", "blue"];
@@ -580,19 +552,13 @@ cameraShot.addEventListener("click", () => {
   stopCamera();
 });
 
-targetSelect.addEventListener("change", () => {
-  syncTarget();
-  void resolve();
-  scheduleSave();
-});
-
 function syncTarget(): void {
   if (!scan) return;
   robotPicker.setTargets(
     scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })),
     targetsInput.checked,
   );
-  const target = scan.targets[targetSelect.selectedIndex];
+  const target = scan.targets[scan.chosen];
   robotPicker.setTarget(target?.cell ?? null, target?.colour ?? "any");
 }
 
