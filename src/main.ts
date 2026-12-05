@@ -85,6 +85,14 @@ uploadInput.addEventListener("change", () => {
   if (picked) void startPhoto(picked);
 });
 
+document.addEventListener("paste", (event) => {
+  const files = Array.from(event.clipboardData?.files ?? []);
+  const image = files.find((item) => item.type.startsWith("image/")) ?? files[0];
+  if (!image) return;
+  event.preventDefault();
+  void startPhoto(image);
+});
+
 async function startPhoto(picked: File): Promise<void> {
   boardStep.hidden = true;
   photoStep.hidden = false;
