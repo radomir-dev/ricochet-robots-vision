@@ -84,7 +84,14 @@ export function drawCenterSymbol(
   }
 }
 
-function drawPolygon(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, sides: number, offset: number): void {
+function drawPolygon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  sides: number,
+  offset: number,
+): void {
   ctx.beginPath();
   for (let i = 0; i < sides; i++) {
     const a = offset + (i * Math.PI * 2) / sides;
@@ -96,7 +103,14 @@ function drawPolygon(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: n
   ctx.closePath();
 }
 
-function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, outer: number, inner: number, points: number): void {
+function drawStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outer: number,
+  inner: number,
+  points: number,
+): void {
   ctx.beginPath();
   for (let i = 0; i < points * 2; i++) {
     const r = i % 2 === 0 ? outer : inner;

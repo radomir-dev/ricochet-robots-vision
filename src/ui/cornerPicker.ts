@@ -68,12 +68,13 @@ export class CornerPicker {
     const zoom = clamp(this.zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2), 1, MAX_ZOOM);
 
     this.zoom = zoom;
-    this.offset = zoom === 1
-      ? { x: 0, y: 0 }
-      : {
-          x: clamp(anchorX - fx * this.viewWidth, 0, this.canvas.width - this.viewWidth),
-          y: clamp(anchorY - fy * this.viewHeight, 0, this.canvas.height - this.viewHeight),
-        };
+    this.offset =
+      zoom === 1
+        ? { x: 0, y: 0 }
+        : {
+            x: clamp(anchorX - fx * this.viewWidth, 0, this.canvas.width - this.viewWidth),
+            y: clamp(anchorY - fy * this.viewHeight, 0, this.canvas.height - this.viewHeight),
+          };
     this.render();
   }
 

@@ -71,8 +71,10 @@ function sampleBilinear(source: ImageData, x: number, y: number, out: Uint8Clamp
   const stride = source.width * 4;
 
   for (let channel = 0; channel < 3; channel++) {
-    const top = source.data[y0 * stride + x0 * 4 + channel] * (1 - fx) + source.data[y0 * stride + x1 * 4 + channel] * fx;
-    const bottom = source.data[y1 * stride + x0 * 4 + channel] * (1 - fx) + source.data[y1 * stride + x1 * 4 + channel] * fx;
+    const top =
+      source.data[y0 * stride + x0 * 4 + channel] * (1 - fx) + source.data[y0 * stride + x1 * 4 + channel] * fx;
+    const bottom =
+      source.data[y1 * stride + x0 * 4 + channel] * (1 - fx) + source.data[y1 * stride + x1 * 4 + channel] * fx;
     out[at + channel] = top * (1 - fy) + bottom * fy;
   }
   out[at + 3] = 255;

@@ -3,7 +3,11 @@ import { detectCenterSymbol } from "./centerSymbol";
 
 const SIZE = 800;
 
-function makeBoardWithCenter(drawToken: (set: (x: number, y: number, r: number, g: number, b: number) => void, cx: number, cy: number) => void, ox = 0, oy = 0): ImageData {
+function makeBoardWithCenter(
+  drawToken: (set: (x: number, y: number, r: number, g: number, b: number) => void, cx: number, cy: number) => void,
+  ox = 0,
+  oy = 0,
+): ImageData {
   const data = new Uint8ClampedArray(SIZE * SIZE * 4);
   for (let i = 0; i < data.length; i += 4) {
     data[i] = 228;
@@ -37,7 +41,12 @@ function makeBoardWithCenter(drawToken: (set: (x: number, y: number, r: number, 
 describe("detectCenterSymbol", () => {
   it("detects the multicolor vortex", () => {
     const image = makeBoardWithCenter((set, cx, cy) => {
-      const palette: Array<[number, number, number]> = [[220, 45, 35], [235, 200, 30], [40, 185, 70], [45, 110, 225]];
+      const palette: Array<[number, number, number]> = [
+        [220, 45, 35],
+        [235, 200, 30],
+        [40, 185, 70],
+        [45, 110, 225],
+      ];
       for (let dy = -12; dy <= 12; dy++) {
         for (let dx = -12; dx <= 12; dx++) {
           const r = Math.hypot(dx, dy);
@@ -52,16 +61,20 @@ describe("detectCenterSymbol", () => {
   });
 
   it("detects a rotated blue moon off-center inside the center block", () => {
-    const image = makeBoardWithCenter((set, cx, cy) => {
-      for (let dy = -12; dy <= 12; dy++) {
-        for (let dx = -12; dx <= 12; dx++) {
-          if (dx * dx + dy * dy > 12 * 12) continue;
-          const whiteCrescent = dx < -2 && Math.hypot(dx - 3, dy) > 9;
-          if (whiteCrescent) set(cx + dx, cy + dy, 245, 245, 245);
-          else set(cx + dx, cy + dy, 45, 105, 220);
+    const image = makeBoardWithCenter(
+      (set, cx, cy) => {
+        for (let dy = -12; dy <= 12; dy++) {
+          for (let dx = -12; dx <= 12; dx++) {
+            if (dx * dx + dy * dy > 12 * 12) continue;
+            const whiteCrescent = dx < -2 && Math.hypot(dx - 3, dy) > 9;
+            if (whiteCrescent) set(cx + dx, cy + dy, 245, 245, 245);
+            else set(cx + dx, cy + dy, 45, 105, 220);
+          }
         }
-      }
-    }, 10, -8);
+      },
+      10,
+      -8,
+    );
     expect(detectCenterSymbol(image)).toEqual({ color: "blue", shape: "moon", cell: { x: 8, y: 7 } });
   });
 

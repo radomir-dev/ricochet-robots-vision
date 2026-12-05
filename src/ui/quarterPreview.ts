@@ -1,4 +1,4 @@
-import { createBoard, hasWall, type Board, type Cell } from "../solver/boardState";
+import { createBoard, hasWall, type Cell } from "../solver/boardState";
 import { applyQuarter, type Quarter } from "../cv/quarters";
 import { QUARTER_TARGETS, type TargetShape } from "../cv/quarterTargets";
 
@@ -10,7 +10,11 @@ export const TARGET_FILL: Record<string, string> = {
   vortex: "#b040c0",
 };
 
-export function drawQuarter(canvas: HTMLCanvasElement, quarter: Quarter, targets: Record<string, [number, number]>): void {
+export function drawQuarter(
+  canvas: HTMLCanvasElement,
+  quarter: Quarter,
+  targets: Record<string, [number, number]>,
+): void {
   const size = canvas.width;
   const cell = size / 8;
   const ctx = canvas.getContext("2d");
@@ -38,8 +42,7 @@ export function drawQuarter(canvas: HTMLCanvasElement, quarter: Quarter, targets
   for (let y = 0; y < 8; y++) {
     for (let x = 0; x < 8; x++) {
       const at: Cell = { x, y };
-      for (const dir of [0, 1, 2, 3] as const)
-        if (hasWall(board, at, dir)) segment(ctx, at, dir, cell);
+      for (const dir of [0, 1, 2, 3] as const) if (hasWall(board, at, dir)) segment(ctx, at, dir, cell);
     }
   }
 
@@ -60,7 +63,14 @@ export function drawQuarter(canvas: HTMLCanvasElement, quarter: Quarter, targets
   const shapes = shapeMap(quarter.id);
   for (const [colour, [x, y]] of Object.entries(targets)) {
     ctx.fillStyle = TARGET_FILL[colour] ?? "#000";
-    drawTargetShape(ctx, x * cell + cell / 2, y * cell + cell / 2, cell * 0.3, colour === "vortex" ? "vortex" : shapes[colour], TARGET_FILL[colour] ?? "#000");
+    drawTargetShape(
+      ctx,
+      x * cell + cell / 2,
+      y * cell + cell / 2,
+      cell * 0.3,
+      colour === "vortex" ? "vortex" : shapes[colour],
+      TARGET_FILL[colour] ?? "#000",
+    );
   }
 
   ctx.fillStyle = "#1d232c";
@@ -92,7 +102,14 @@ function shapeMap(quarterId: string): Record<string, TargetShape | "vortex" | un
   return out;
 }
 
-export function drawTargetShape(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, shape: TargetShape | "vortex" | undefined, colour: string): void {
+export function drawTargetShape(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  shape: TargetShape | "vortex" | undefined,
+  colour: string,
+): void {
   ctx.fillStyle = colour;
   ctx.strokeStyle = "#0f172a";
   ctx.lineWidth = Math.max(1, r * 0.12);
@@ -139,18 +156,13 @@ export function drawTargetShape(ctx: CanvasRenderingContext2D, cx: number, cy: n
 export type TargetMap = Record<string, [number, number]>;
 
 export function targetAt(targets: TargetMap, cell: Cell): string | null {
-  for (const [colour, [x, y]] of Object.entries(targets))
-    if (x === cell.x && y === cell.y) return colour;
+  for (const [colour, [x, y]] of Object.entries(targets)) if (x === cell.x && y === cell.y) return colour;
   return null;
 }
 
 export function withTarget(targets: TargetMap, cell: Cell, colour: string | null): TargetMap {
   const next: TargetMap = {};
-  for (const [key, value] of Object.entries(targets))
-    if (value[0] !== cell.x || value[1] !== cell.y) next[key] = value;
-  if (colour)
-    next[colour] = [cell.x, cell.y];
+  for (const [key, value] of Object.entries(targets)) if (value[0] !== cell.x || value[1] !== cell.y) next[key] = value;
+  if (colour) next[colour] = [cell.x, cell.y];
   return next;
 }
-
-export { type Board };

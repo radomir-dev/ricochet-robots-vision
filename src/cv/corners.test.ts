@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { detectBoardCorners } from "./corners";
 
-function makeSyntheticPhoto(width: number, height: number, bg: number, rect: { x0: number; y0: number; x1: number; y1: number }): ImageData {
+function makeSyntheticPhoto(
+  width: number,
+  height: number,
+  bg: number,
+  rect: { x0: number; y0: number; x1: number; y1: number },
+): ImageData {
   const data = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < data.length; i += 4) {
     data[i] = bg;

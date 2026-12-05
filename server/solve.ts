@@ -35,19 +35,19 @@ function withPaths(board: Board, quarters: Quarter[], solution: { steps?: unknow
     const robot = ROBOT_ORDER[step.robot];
     const from = state[step.robot];
     const to = step.robots[step.robot];
-    let path: Cell[] = [];
+    let route: Cell[] = [];
 
     if (from && to) {
       const occupied = new Set<string>();
       for (const cell of state) if (cell) occupied.add(`${cell.x},${cell.y}`);
       occupied.delete(`${from.x},${from.y}`);
-      path = slidePath(board, mirrors, robot, from, DIRECTIONS[step.direction] ?? 0, occupied);
-      const last = path[path.length - 1];
-      if (!last || last.x !== to.x || last.y !== to.y) path = [from, to];
+      route = slidePath(board, mirrors, robot, from, DIRECTIONS[step.direction] ?? 0, occupied);
+      const last = route[route.length - 1];
+      if (!last || last.x !== to.x || last.y !== to.y) route = [from, to];
     }
 
     state = step.robots;
-    return { ...step, path };
+    return Object.assign({}, step, { path: route });
   });
 
   return { ...solution, steps: withPath };
@@ -57,8 +57,8 @@ function referenceWasm(): Buffer {
   return readFileSync(path.join(ROOT, "vendor/ricochetrobots/ricochetrobots_bg.wasm"));
 }
 
-export async function loadSolver(): Promise<void> {
-  if (!loaded) loaded = initReference(referenceWasm());
+async function loadSolver(): Promise<void> {
+  if (!loaded) loaded = initReference(new Uint8Array(referenceWasm()));
   await loaded;
 }
 

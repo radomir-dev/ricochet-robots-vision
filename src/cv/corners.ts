@@ -78,7 +78,15 @@ function refineQuad(gray: Float32Array, box: BoardRegion, width: number, height:
   return corners.every((p): p is Point => p !== null) ? corners : null;
 }
 
-function fitSide(gray: Float32Array, box: BoardRegion, width: number, height: number, side: Side, margin: number, interior: number): Line | null {
+function fitSide(
+  gray: Float32Array,
+  box: BoardRegion,
+  width: number,
+  height: number,
+  side: Side,
+  margin: number,
+  interior: number,
+): Line | null {
   const points: Point[] = [];
   for (let i = 0; i < 48; i++) {
     const hit = scanEdge(gray, box, width, height, side, 0.08 + (0.84 * i) / 47, margin, interior);
@@ -87,7 +95,16 @@ function fitSide(gray: Float32Array, box: BoardRegion, width: number, height: nu
   return fitLineRansac(points, side === "left" || side === "right");
 }
 
-function scanEdge(gray: Float32Array, box: BoardRegion, width: number, height: number, side: Side, t: number, margin: number, interior: number): Point | null {
+function scanEdge(
+  gray: Float32Array,
+  box: BoardRegion,
+  width: number,
+  height: number,
+  side: Side,
+  t: number,
+  margin: number,
+  interior: number,
+): Point | null {
   const horizontal = side === "top" || side === "bottom";
   const fixed = horizontal ? Math.round(box.x0 + t * (box.x1 - box.x0)) : Math.round(box.y0 + t * (box.y1 - box.y0));
   const limit = horizontal ? height : width;
@@ -104,7 +121,12 @@ function scanEdge(gray: Float32Array, box: BoardRegion, width: number, height: n
     const value = horizontal ? gray[pos * width + fixed] : gray[fixed * width + pos];
     if (value >= interior * 0.65) continue;
     const probe = pos + step * 5;
-    if (probe >= 0 && probe < limit && !(horizontal ? box.mask[probe * width + fixed] : box.mask[fixed * width + probe])) continue;
+    if (
+      probe >= 0 &&
+      probe < limit &&
+      !(horizontal ? box.mask[probe * width + fixed] : box.mask[fixed * width + probe])
+    )
+      continue;
     let sum = 0;
     const a = Math.min(inStart, inEnd);
     const b = Math.max(inStart, inEnd);

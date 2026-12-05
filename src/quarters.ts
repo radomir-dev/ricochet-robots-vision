@@ -72,7 +72,7 @@ async function load(): Promise<void> {
   const response = await fetch("/api/quarters");
   const data = (await response.json()) as { shots: Record<string, Shot> };
   shots = data.shots;
-  files = Object.keys(shots).sort((a, b) => quarterOrder(a).localeCompare(quarterOrder(b)));
+  files = Object.keys(shots).toSorted((a, b) => quarterOrder(a).localeCompare(quarterOrder(b)));
   show(0);
 }
 
@@ -191,5 +191,3 @@ window.addEventListener("keydown", (event) => {
 });
 
 void load();
-
-

@@ -84,7 +84,10 @@ export class RobotPicker {
     this.render();
   }
 
-  setTargets(list: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any"; shape?: string }>, show: boolean): void {
+  setTargets(
+    list: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any"; shape?: string }>,
+    show: boolean,
+  ): void {
     this.targets = list;
     this.showTargets = show;
     this.render();
@@ -285,7 +288,10 @@ export class RobotPicker {
     for (let i = 0; i < SIZE; i++) {
       const cx = (gx(i) + gx(i + 1)) / 2;
       const cy = (gy(i) + gy(i + 1)) / 2;
-      for (const [text, px, py] of [[String(i), cx, cell * 0.22], [String(i), cell * 0.22, cy]] as const) {
+      for (const [text, px, py] of [
+        [String(i), cx, cell * 0.22],
+        [String(i), cell * 0.22, cy],
+      ] as const) {
         ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
         ctx.fillRect(px - cell * 0.17, py - cell * 0.15, cell * 0.34, cell * 0.3);
         ctx.fillStyle = "#e2e8f0";

@@ -24,7 +24,11 @@ export function findRobots(image: ImageData): Board["robots"] {
         robots[color] = { x, y };
       }
 
-      if (stats.innerDark >= MIN_BLACK_SHARE && stats.innerColour <= BLACK_COLOUR_LIMIT && stats.innerDark > blackShare) {
+      if (
+        stats.innerDark >= MIN_BLACK_SHARE &&
+        stats.innerColour <= BLACK_COLOUR_LIMIT &&
+        stats.innerDark > blackShare
+      ) {
         blackShare = stats.innerDark;
         robots.black = { x, y };
       }

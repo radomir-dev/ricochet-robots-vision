@@ -15,17 +15,17 @@ URL-safe Base64, no padding, decoding to a raw byte buffer. A 16×16 board has n
 mirrors produces 75 bytes; the 122-character example decodes to 91 bytes because it
 contains 8 mirrors.
 
-| Offset | Size | Field |
-| --- | --- | --- |
-| 0 | 1 | board width (`16`) |
-| 1 | 1 | board height (`16`) |
-| 2 | 32 | `horizontal_walls[0..15]`, one `u16` little-endian per column |
-| 34 | 32 | `vertical_walls[0..15]`, one `u16` little-endian per row |
-| 66 | 1 | mirror count |
-| 67 | 2 × count | per mirror: position byte, mirror byte |
-| … | 1 | robot count (`5`) |
-| … | 5 | robot positions in colour order |
-| … | 2 | target: position byte, robot index byte |
+| Offset | Size      | Field                                                         |
+| ------ | --------- | ------------------------------------------------------------- |
+| 0      | 1         | board width (`16`)                                            |
+| 1      | 1         | board height (`16`)                                           |
+| 2      | 32        | `horizontal_walls[0..15]`, one `u16` little-endian per column |
+| 34     | 32        | `vertical_walls[0..15]`, one `u16` little-endian per row      |
+| 66     | 1         | mirror count                                                  |
+| 67     | 2 × count | per mirror: position byte, mirror byte                        |
+| …      | 1         | robot count (`5`)                                             |
+| …      | 5         | robot positions in colour order                               |
+| …      | 2         | target: position byte, robot index byte                       |
 
 Walls are bit planes, not two bits per cell:
 

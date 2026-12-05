@@ -5,24 +5,29 @@ import { parseBoardWithQuarters } from "../src/cv/boardParser";
 import { rectify } from "../src/cv/rectify";
 import { boardMirrors } from "../src/cv/mirrorPath";
 import { warp, type Point } from "../src/cv/homography";
-import { boardTargets, locateTarget, solverLink, type BoardTarget } from "../src/cv/shareLink";
+import { boardTargets, locateTarget, type BoardTarget } from "../src/cv/shareLink";
 import { solveBoard } from "./solve";
 
-export const WORK_SIZE = 800;
+const WORK_SIZE = 800;
 
-export interface ScanRequest {
-  file: string;
-  corners?: Point[] | null;
+function inset(width: number, height: number): Point[] {
+  const margin = 0.06;
+  return [
+    { x: width * margin, y: height * margin },
+    { x: width * (1 - margin), y: height * margin },
+    { x: width * (1 - margin), y: height * (1 - margin) },
+    { x: width * margin, y: height * (1 - margin) },
+  ];
 }
 
-export interface Rectangle {
+interface Rectangle {
   x: number;
   y: number;
 }
 
 export async function scanImage(imagePath: string, corners?: Point[] | null): Promise<ScanResult> {
   const source = await decode(imagePath);
-  const quad = corners?.length === 4 ? corners : detectBoardCorners(source);
+  const quad = corners?.length === 4 ? corners : (detectBoardCorners(source) ?? inset(source.width, source.height));
   const warped = warp(source, quad, WORK_SIZE);
   const rough = parseBoardWithQuarters(warped);
   const even = rectify(warped, rough.grid);
@@ -37,7 +42,9 @@ export async function scanImage(imagePath: string, corners?: Point[] | null): Pr
   const chosen = Math.max(
     0,
     found
-      ? targets.findIndex((target) => target.label === found.label && target.cell.x === found.cell.x && target.cell.y === found.cell.y)
+      ? targets.findIndex(
+          (target) => target.label === found.label && target.cell.x === found.cell.x && target.cell.y === found.cell.y,
+        )
       : 0,
   );
 
@@ -100,5 +107,3 @@ async function toPng(image: ImageData): Promise<string> {
     .toBuffer();
   return `data:image/png;base64,${buffer.toString("base64")}`;
 }
-
-

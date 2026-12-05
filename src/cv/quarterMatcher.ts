@@ -1,7 +1,7 @@
 import { ROBOT_COLORS, SIZE } from "../solver/boardState";
 import { QUARTERS, quarterEdgesInSlot, type EdgeList, type QuadrantSlot, type Quarter } from "./quarters";
 
-export interface GridLines {
+interface GridLines {
   xs: number[];
   ys: number[];
 }
@@ -17,10 +17,30 @@ const SLOT_EDGES: EdgeList[][] = ([0, 1, 2, 3] as QuadrantSlot[]).map((slot) =>
 );
 
 const COLOR_PERMS: number[][] = [
-  [0, 1, 2, 3], [0, 1, 3, 2], [0, 2, 1, 3], [0, 2, 3, 1], [0, 3, 1, 2], [0, 3, 2, 1],
-  [1, 0, 2, 3], [1, 0, 3, 2], [1, 2, 0, 3], [1, 2, 3, 0], [1, 3, 0, 2], [1, 3, 2, 0],
-  [2, 0, 1, 3], [2, 0, 3, 1], [2, 1, 0, 3], [2, 1, 3, 0], [2, 3, 0, 1], [2, 3, 1, 0],
-  [3, 0, 1, 2], [3, 0, 2, 1], [3, 1, 0, 2], [3, 1, 2, 0], [3, 2, 0, 1], [3, 2, 1, 0],
+  [0, 1, 2, 3],
+  [0, 1, 3, 2],
+  [0, 2, 1, 3],
+  [0, 2, 3, 1],
+  [0, 3, 1, 2],
+  [0, 3, 2, 1],
+  [1, 0, 2, 3],
+  [1, 0, 3, 2],
+  [1, 2, 0, 3],
+  [1, 2, 3, 0],
+  [1, 3, 0, 2],
+  [1, 3, 2, 0],
+  [2, 0, 1, 3],
+  [2, 0, 3, 1],
+  [2, 1, 0, 3],
+  [2, 1, 3, 0],
+  [2, 3, 0, 1],
+  [2, 3, 1, 0],
+  [3, 0, 1, 2],
+  [3, 0, 2, 1],
+  [3, 1, 0, 2],
+  [3, 1, 2, 0],
+  [3, 2, 0, 1],
+  [3, 2, 1, 0],
 ];
 
 export function matchQuarters(image: ImageData): QuarterMatch {
@@ -45,7 +65,12 @@ export function matchQuarters(image: ImageData): QuarterMatch {
     }
   }
 
-  const quarters = bestPerm.map((colorIdx, slot) => bySlotColor[slot][colorIdx].quarter) as [Quarter, Quarter, Quarter, Quarter];
+  const quarters = bestPerm.map((colorIdx, slot) => bySlotColor[slot][colorIdx].quarter) as [
+    Quarter,
+    Quarter,
+    Quarter,
+    Quarter,
+  ];
   return { quarters, grid, margin: bestScore - secondScore };
 }
 
@@ -115,7 +140,16 @@ function scoreSeams(gray: Float32Array, { xs, ys }: GridLines, size: number): { 
   return { h, v };
 }
 
-function seamContrast(gray: Float32Array, size: number, a: number, b: number, c: number, band: number, refHalf: number, horizontal: boolean): number {
+function seamContrast(
+  gray: Float32Array,
+  size: number,
+  a: number,
+  b: number,
+  c: number,
+  band: number,
+  refHalf: number,
+  horizontal: boolean,
+): number {
   const refVals: number[] = [];
   const r0 = Math.max(0, c - refHalf);
   const r1 = Math.min(size - 1, c + refHalf);
@@ -141,15 +175,11 @@ function seamContrast(gray: Float32Array, size: number, a: number, b: number, c:
   return best;
 }
 
-export function slotScores(image: ImageData, slot: QuadrantSlot): Array<{ quarter: Quarter; score: number }> {
-  const size = image.width;
-  const gray = toGray(image);
-  const grid = alignGrid(gray, size);
-  const { h, v } = scoreSeams(gray, grid, size);
-  return bestPerColor(slot, h, v).flatMap((best) => [best]);
-}
-
-function bestPerColor(slot: QuadrantSlot, h: Float32Array, v: Float32Array): Array<{ score: number; quarter: Quarter }> {
+function bestPerColor(
+  slot: QuadrantSlot,
+  h: Float32Array,
+  v: Float32Array,
+): Array<{ score: number; quarter: Quarter }> {
   const baseline = quadrantBaseline(slot, h, v);
   const best: Array<{ score: number; quarter: Quarter }> = ROBOT_COLORS.map((_, i) => ({
     score: -Infinity,

@@ -41,14 +41,12 @@ export function solverLink(board: Board, quarters: readonly Quarter[], target?: 
 
   for (let x = 0; x < SIZE; x++) {
     let mask = 0;
-    for (let row = 0; row <= SIZE; row++)
-      if ((board.hWalls[row] >> x) & 1) mask |= 1 << (row & 15);
+    for (let row = 0; row <= SIZE; row++) if ((board.hWalls[row] >> x) & 1) mask |= 1 << (row & 15);
     pushWord(bytes, mask | 1);
   }
   for (let y = 0; y < SIZE; y++) {
     let mask = 0;
-    for (let col = 0; col <= SIZE; col++)
-      if ((board.vWalls[col] >> y) & 1) mask |= 1 << (col & 15);
+    for (let col = 0; col <= SIZE; col++) if ((board.vWalls[col] >> y) & 1) mask |= 1 << (col & 15);
     pushWord(bytes, mask | 1);
   }
 
@@ -82,7 +80,7 @@ function collectMirrors(quarters: readonly Quarter[]): Array<{ position: number;
       });
     }
   });
-  return mirrors.sort((a, b) => a.position - b.position);
+  return mirrors.toSorted((a, b) => a.position - b.position);
 }
 
 function positionByte(cell: Cell): number {
@@ -112,12 +110,15 @@ export const DETECTED_SHAPE: Record<string, string> = {
  * shape, then rotate its local cell into the board. Works whether or not the
  * symbol is visible — a robot may be standing on it.
  */
-export function locateTarget(quarters: readonly Quarter[], colour: RobotColor | "any", shape: string): BoardTarget | null {
+export function locateTarget(
+  quarters: readonly Quarter[],
+  colour: RobotColor | "any",
+  shape: string,
+): BoardTarget | null {
   if (shape === "vortex") {
     for (const [slot, quarter] of quarters.entries()) {
       const vortex = QUARTER_TARGETS[quarter.id]?.vortex;
-      if (vortex)
-        return { cell: rotateCell(vortex.x, vortex.y, slot as QuadrantSlot), colour: "any", label: "vortex" };
+      if (vortex) return { cell: rotateCell(vortex.x, vortex.y, slot as QuadrantSlot), colour: "any", label: "vortex" };
     }
     return { cell: { x: 7, y: 7 }, colour: "any", label: "vortex" };
   }

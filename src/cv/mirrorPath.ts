@@ -22,10 +22,14 @@ export function boardMirrors(quarters: readonly Quarter[]): Map<string, BoardMir
 /** A mirror turns a robot of another colour, exactly like the reference solver. */
 function bounce(direction: Direction, left: boolean): Direction {
   switch (direction) {
-    case 0: return left ? 3 : 1;
-    case 1: return left ? 2 : 0;
-    case 2: return left ? 1 : 3;
-    case 3: return left ? 0 : 2;
+    case 0:
+      return left ? 3 : 1;
+    case 1:
+      return left ? 2 : 0;
+    case 2:
+      return left ? 1 : 3;
+    case 3:
+      return left ? 0 : 2;
   }
 }
 

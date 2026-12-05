@@ -27,7 +27,10 @@ export function fitLineRansac(points: Point[], vertical: boolean): Line | null {
     }
   }
   if (bestInliers.length < 4) return null;
-  return leastSquares(bestInliers.map((i) => us[i]), bestInliers.map((i) => vs[i]));
+  return leastSquares(
+    bestInliers.map((i) => us[i]),
+    bestInliers.map((i) => vs[i]),
+  );
 }
 
 function leastSquares(us: number[], vs: number[]): Line {

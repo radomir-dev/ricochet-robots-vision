@@ -7,15 +7,15 @@ const SHAPES = ["circle", "triangle", "hex", "square"];
 
 describe("quarter targets", () => {
   it("covers every quarter once", () => {
-    expect(Object.keys(QUARTER_TARGETS).sort()).toEqual(QUARTERS.map((quarter) => quarter.id).sort());
+    expect(Object.keys(QUARTER_TARGETS).toSorted()).toEqual(QUARTERS.map((quarter) => quarter.id).toSorted());
   });
 
   it("gives each quarter all four colours and all four shapes", () => {
     for (const [id, entry] of Object.entries(QUARTER_TARGETS)) {
-      const colours = entry.targets.map((target) => target.colour).sort();
-      const shapes = entry.targets.map((target) => target.shape).sort();
-      expect(colours, `${id} colours`).toEqual([...COLOURS].sort());
-      expect(shapes, `${id} shapes`).toEqual([...SHAPES].sort());
+      const colours = entry.targets.map((target) => target.colour).toSorted();
+      const shapes = entry.targets.map((target) => target.shape).toSorted();
+      expect(colours, `${id} colours`).toEqual([...COLOURS].toSorted());
+      expect(shapes, `${id} shapes`).toEqual([...SHAPES].toSorted());
     }
   });
 
@@ -43,13 +43,16 @@ describe("quarter targets", () => {
 describe("targetCells", () => {
   it("maps every colour of a quarter to its cell", () => {
     const cells = targetCells("red-2");
-    expect(Object.keys(cells).sort()).toEqual(["blue", "green", "red", "yellow"]);
+    expect(Object.keys(cells).toSorted()).toEqual(["blue", "green", "red", "yellow"]);
     const entry = QUARTER_TARGETS["red-2"];
     for (const target of entry.targets) expect(cells[target.colour]).toEqual([target.x, target.y]);
   });
 
   it("adds the vortex only where the quarter prints one", () => {
-    expect(targetCells("yellow-1").vortex).toEqual([QUARTER_TARGETS["yellow-1"].vortex!.x, QUARTER_TARGETS["yellow-1"].vortex!.y]);
+    expect(targetCells("yellow-1").vortex).toEqual([
+      QUARTER_TARGETS["yellow-1"].vortex!.x,
+      QUARTER_TARGETS["yellow-1"].vortex!.y,
+    ]);
     expect(targetCells("red-0").vortex).toBeUndefined();
   });
 

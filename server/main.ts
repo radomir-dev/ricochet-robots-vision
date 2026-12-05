@@ -30,7 +30,10 @@ createServer((req, res) => {
   });
 }).listen(PORT, () => console.log(`api on http://localhost:${PORT}`));
 
-async function handle(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse): Promise<void> {
+async function handle(
+  req: import("node:http").IncomingMessage,
+  res: import("node:http").ServerResponse,
+): Promise<void> {
   const url = new URL(req.url ?? "/", "http://localhost");
   const route = url.pathname;
 
@@ -39,7 +42,8 @@ async function handle(req: import("node:http").IncomingMessage, res: import("nod
   if (route === "/api/notes" && req.method === "POST") return saveNote(req, res);
   if (route === "/api/upload" && req.method === "POST") return upload(req, res, url);
   if (route.startsWith("/api/image/")) return sendImage(decodeURIComponent(route.slice(11)), res);
-  if (route === "/api/quarters" && req.method === "GET") return json(res, { shots: await readShots(), files: await listQuarterPhotos() });
+  if (route === "/api/quarters" && req.method === "GET")
+    return json(res, { shots: await readShots(), files: await listQuarterPhotos() });
   if (route === "/api/quarters" && req.method === "POST") return saveShots(req, res);
   if (route.startsWith("/api/quarters/image/")) return sendFile(quarterPhoto(decodeURIComponent(route.slice(21))), res);
   if (route === "/api/scan" && req.method === "POST") return scan(req, res);
@@ -51,7 +55,10 @@ async function handle(req: import("node:http").IncomingMessage, res: import("nod
 }
 
 async function scan(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse): Promise<void> {
-  const body = JSON.parse(await text(req, MAX_JSON)) as { file?: string; corners?: Array<{ x: number; y: number }> | null };
+  const body = JSON.parse(await text(req, MAX_JSON)) as {
+    file?: string;
+    corners?: Array<{ x: number; y: number }> | null;
+  };
   if (!body.file || !isImageName(body.file)) return fail(res, 400, "bad file");
   const file = await imageFile(body.file);
   if (!file) return fail(res, 404, "missing image");
@@ -63,14 +70,20 @@ async function solve(req: import("node:http").IncomingMessage, res: import("node
   json(res, await solveBoard(body));
 }
 
-async function saveNote(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse): Promise<void> {
+async function saveNote(
+  req: import("node:http").IncomingMessage,
+  res: import("node:http").ServerResponse,
+): Promise<void> {
   const body = JSON.parse(await text(req, MAX_JSON)) as { file?: string; entry?: unknown };
   if (!body.file || !isImageName(body.file)) return fail(res, 400, "bad file");
   await writeNote(body.file, body.entry);
   json(res, { saved: body.file });
 }
 
-async function saveShots(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse): Promise<void> {
+async function saveShots(
+  req: import("node:http").IncomingMessage,
+  res: import("node:http").ServerResponse,
+): Promise<void> {
   const body = JSON.parse(await text(req, MAX_JSON)) as Record<string, unknown> & { file?: string };
   if (typeof body.file !== "string") return fail(res, 400, "bad shot");
   const shots = await readShots();
@@ -79,7 +92,11 @@ async function saveShots(req: import("node:http").IncomingMessage, res: import("
   json(res, { saved: body.file });
 }
 
-async function upload(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse, url: URL): Promise<void> {
+async function upload(
+  req: import("node:http").IncomingMessage,
+  res: import("node:http").ServerResponse,
+  url: URL,
+): Promise<void> {
   const name = url.searchParams.get("name") ?? "";
   if (!isImageName(name)) return fail(res, 400, "bad name");
   const body = await binary(req, MAX_IMAGE);
@@ -115,7 +132,13 @@ async function sendStatic(route: string, res: import("node:http").ServerResponse
   } catch {
     return fail(res, 404, "not built");
   }
-  const type = target.endsWith(".html") ? "text/html" : target.endsWith(".js") ? "text/javascript" : target.endsWith(".wasm") ? "application/wasm" : "application/octet-stream";
+  const type = target.endsWith(".html")
+    ? "text/html"
+    : target.endsWith(".js")
+      ? "text/javascript"
+      : target.endsWith(".wasm")
+        ? "application/wasm"
+        : "application/octet-stream";
   res.setHeader("Content-Type", type);
   createReadStream(target).pipe(res);
 }

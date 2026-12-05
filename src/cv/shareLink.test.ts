@@ -25,8 +25,18 @@ function decodeLink(link: string): { h: number[]; v: number[]; robots: number[];
 describe("solverLink", () => {
   it("round-trips walls and robots into the reference compact format", () => {
     const board = createBoard();
-    const ids: Array<[string, QuadrantSlot]> = [["red-0", 0], ["green-1", 1], ["yellow-2", 2], ["blue-3", 3]];
-    for (const [id, slot] of ids) applyQuarter(board, QUARTERS.find((q) => q.id === id)!, slot);
+    const ids: Array<[string, QuadrantSlot]> = [
+      ["red-0", 0],
+      ["green-1", 1],
+      ["yellow-2", 2],
+      ["blue-3", 3],
+    ];
+    for (const [id, slot] of ids)
+      applyQuarter(
+        board,
+        QUARTERS.find((q) => q.id === id)!,
+        slot,
+      );
 
     board.robots.black = { x: 0, y: 15 };
     board.robots.red = { x: 3, y: 4 };
@@ -34,7 +44,12 @@ describe("solverLink", () => {
     board.robots.yellow = { x: 9, y: 2 };
     board.robots.blue = { x: 15, y: 15 };
 
-    const quarters = [QUARTERS.find((q) => q.id === "red-0")!, QUARTERS.find((q) => q.id === "green-1")!, QUARTERS.find((q) => q.id === "yellow-2")!, QUARTERS.find((q) => q.id === "blue-3")!];
+    const quarters = [
+      QUARTERS.find((q) => q.id === "red-0")!,
+      QUARTERS.find((q) => q.id === "green-1")!,
+      QUARTERS.find((q) => q.id === "yellow-2")!,
+      QUARTERS.find((q) => q.id === "blue-3")!,
+    ];
     const link = solverLink(board, quarters);
 
     expect(link).not.toBeNull();
@@ -55,9 +70,10 @@ describe("solverLink", () => {
       [{ x: 1, y: 12 }, 3],
     ] as Array<[{ x: number; y: number }, 0 | 1 | 2 | 3]>) {
       const expected = hasWall(board, cell, dir);
-      const actual = dir === 0 || dir === 2
-        ? Boolean((decoded.h[cell.x] >> (dir === 0 ? cell.y : cell.y + 1)) & 1)
-        : Boolean((decoded.v[cell.y] >> (dir === 3 ? cell.x : cell.x + 1)) & 1);
+      const actual =
+        dir === 0 || dir === 2
+          ? Boolean((decoded.h[cell.x] >> (dir === 0 ? cell.y : cell.y + 1)) & 1)
+          : Boolean((decoded.v[cell.y] >> (dir === 3 ? cell.x : cell.x + 1)) & 1);
       expect(actual).toBe(expected);
     }
   });
@@ -122,7 +138,9 @@ describe("locateTarget", () => {
   it("returns null when none of the quarters carries that pairing", () => {
     const single = quarters.slice(0, 1);
     const present = new Set(
-      single.flatMap((quarter) => QUARTER_TARGETS[quarter.id].targets.map((target) => `${target.colour}:${target.shape}`)),
+      single.flatMap((quarter) =>
+        QUARTER_TARGETS[quarter.id].targets.map((target) => `${target.colour}:${target.shape}`),
+      ),
     );
     const missing = Object.values(QUARTER_TARGETS)
       .flatMap((entry) => entry.targets)

@@ -61,9 +61,12 @@ const robotPicker = new RobotPicker(boardCanvas, onRobotMoved, () => {
 const player = new SolutionPlayer(playerHost, robotPicker, () => robots);
 
 async function api<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(path, body === undefined
-    ? undefined
-    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const response = await fetch(
+    path,
+    body === undefined
+      ? undefined
+      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+  );
   if (!response.ok) throw new Error(await response.text());
   return response.json() as Promise<T>;
 }
@@ -110,7 +113,12 @@ async function startPhoto(picked: File): Promise<void> {
     photoCanvas.hidden = false;
     photoPlaceholder.hidden = true;
     picker?.destroy();
-    picker = new CornerPicker(photoCanvas, image, insetCorners(image.naturalWidth, image.naturalHeight), onCornersMoved);
+    picker = new CornerPicker(
+      photoCanvas,
+      image,
+      insetCorners(image.naturalWidth, image.naturalHeight),
+      onCornersMoved,
+    );
     photoStatus.textContent = "Uploading…";
     try {
       const name = uploadName(picked);
@@ -144,8 +152,8 @@ async function runScan(corners: Point[] | null): Promise<void> {
     if (!corners && picker) picker.setCorners(result.corners);
     photoActions.hidden = false;
     toBoardButton.disabled = false;
-    const robots = Object.values(result.board.robots).filter(Boolean).length;
-    photoStatus.textContent = `Board found · ${robots} of 5 robots · drag the corners if it looks off.`;
+    const count = Object.values(result.board.robots).filter(Boolean).length;
+    photoStatus.textContent = `Board found · ${count} of 5 robots · drag the corners if it looks off.`;
     if (!photoStep.hidden) applySolution(result.solution);
   } catch (error) {
     photoStatus.textContent = `Scan failed: ${String(error)}`;
@@ -167,7 +175,10 @@ toBoardButton.addEventListener("click", async () => {
   const image = await warpedImage(scan.warped);
   robotPicker.setRobots(image, board!, scan.grid, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
   robotPicker.setMirrors(scan.mirrors as never);
-  robotPicker.setTargets(scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })), true);
+  robotPicker.setTargets(
+    scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })),
+    true,
+  );
   showPhoto.checked = false;
   robotPicker.setShowPhoto(false);
   photoStep.hidden = true;
@@ -268,7 +279,7 @@ function applySolution(solution: Solution | null): void {
 }
 
 function warpedImage(source: string): Promise<ImageData> {
-  return new Promise((resolve, reject) => {
+  return new Promise((done, reject) => {
     const image = new Image();
     image.onload = () => {
       const canvas = document.createElement("canvas");
@@ -277,7 +288,7 @@ function warpedImage(source: string): Promise<ImageData> {
       const ctx = canvas.getContext("2d");
       if (!ctx) return reject(new Error("no 2d context"));
       ctx.drawImage(image, 0, 0);
-      resolve(ctx.getImageData(0, 0, canvas.width, canvas.height));
+      done(ctx.getImageData(0, 0, canvas.width, canvas.height));
     };
     image.onerror = () => reject(new Error("warped image failed"));
     image.src = source;

@@ -1,7 +1,7 @@
 import { SIZE, TARGET_COLORS, type Cell, type TargetColor } from "../solver/boardState";
 import { extractCenterToken, percentile, type TokenPatch } from "./tokenLocate";
 
-export type SymbolShape = "moon" | "triangle" | "star" | "planet" | "vortex";
+type SymbolShape = "moon" | "triangle" | "star" | "planet" | "vortex";
 
 export interface CenterSymbol {
   color: TargetColor | "vortex";
@@ -26,8 +26,11 @@ export function detectCenterSymbol(image: ImageData): CenterSymbol | null {
 
 function cellOf(patch: { cx: number; cy: number }, width: number): Cell {
   const side = width / SIZE;
-  const clamp = (value: number): number => Math.min(SIZE - 1, Math.max(0, value));
   return { x: clamp(Math.floor(patch.cx / side)), y: clamp(Math.floor(patch.cy / side)) };
+}
+
+function clamp(value: number): number {
+  return Math.min(SIZE - 1, Math.max(0, value));
 }
 
 function classifyColor(patch: TokenPatch): TargetColor | "vortex" {
@@ -40,7 +43,9 @@ function classifyColor(patch: TokenPatch): TargetColor | "vortex" {
     for (let dx = -radius; dx <= radius; dx++) {
       if (dx * dx + dy * dy > radius * radius) continue;
       const idx = (dy + radius) * size + (dx + radius);
-      const hv = patch.h[idx], sv = patch.s[idx], vv = patch.v[idx];
+      const hv = patch.h[idx],
+        sv = patch.s[idx],
+        vv = patch.v[idx];
       total++;
       if (vv > 0.65 && sv < 0.25) white++;
       if (sv <= 0.24 || vv <= 0.18) continue;
@@ -51,7 +56,7 @@ function classifyColor(patch: TokenPatch): TargetColor | "vortex" {
     }
   }
 
-  const ranked = (Object.entries(bins) as Array<[TargetColor, number]>).sort((a, b) => b[1] - a[1]);
+  const ranked = (Object.entries(bins) as Array<[TargetColor, number]>).toSorted((a, b) => b[1] - a[1]);
   const whiteShare = white / Math.max(1, total);
   const [top, second, third] = ranked;
   if ((second[1] > top[1] * 0.26 && whiteShare < 0.08) || (third[1] > top[1] * 0.1 && whiteShare < 0.12)) {
@@ -76,19 +81,32 @@ function classifyShape(patch: TokenPatch): Exclude<SymbolShape, "vortex"> {
   const fg = new Uint8Array(n);
   const wh = new Uint8Array(n);
   const col = new Uint8Array(n);
-  let ox = 0, oy = 0, fCount = 0;
+  let ox = 0,
+    oy = 0,
+    fCount = 0;
 
   for (let dy = -radius; dy <= radius; dy++) {
     for (let dx = -radius; dx <= radius; dx++) {
       const idx = (dy + radius) * size + (dx + radius);
-      const sv = patch.s[idx], vv = patch.v[idx];
+      const sv = patch.s[idx],
+        vv = patch.v[idx];
       if (vv > puckDark + 0.16 || (sv > 0.24 && vv > puckDark + 0.08)) fg[idx] = 1;
       if (vv > whThr && sv < 0.28) wh[idx] = 1;
       if (sv > 0.24 && vv > 0.16) col[idx] = 1;
-      if (fg[idx] && dx * dx + dy * dy <= (radius * 0.85) ** 2) { ox += dx; oy += dy; fCount++; }
+      if (fg[idx] && dx * dx + dy * dy <= (radius * 0.85) ** 2) {
+        ox += dx;
+        oy += dy;
+        fCount++;
+      }
     }
   }
-  if (fCount > 10) { ox /= fCount; oy /= fCount; } else { ox = 0; oy = 0; }
+  if (fCount > 10) {
+    ox /= fCount;
+    oy /= fCount;
+  } else {
+    ox = 0;
+    oy = 0;
+  }
 
   const samples = 72;
   const rMax = new Float32Array(samples);
@@ -99,7 +117,8 @@ function classifyShape(patch: TokenPatch): Exclude<SymbolShape, "vortex"> {
 
   for (let t = 0; t < samples; t++) {
     const angle = (t * Math.PI * 2) / samples;
-    const ct = Math.cos(angle), st = Math.sin(angle);
+    const ct = Math.cos(angle),
+      st = Math.sin(angle);
     let furthest = 0;
     for (let r = 2; r < radius; r++) {
       const px = Math.round(radius + ox + r * ct);
@@ -107,12 +126,17 @@ function classifyShape(patch: TokenPatch): Exclude<SymbolShape, "vortex"> {
       if (px < 0 || py < 0 || px >= size || py >= size) continue;
       const idx = py * size + px;
       if (fg[idx]) furthest = r;
-      if (r >= rLo && r <= rHi) { whAng[t] += wh[idx]; colAng[t] += col[idx]; }
+      if (r >= rLo && r <= rHi) {
+        whAng[t] += wh[idx];
+        colAng[t] += col[idx];
+      }
     }
     rMax[t] = furthest;
   }
 
-  let rSum = 0, wcSum = 0, wSum = 0;
+  let rSum = 0,
+    wcSum = 0,
+    wSum = 0;
   const diffAng = new Float32Array(samples);
   for (let t = 0; t < samples; t++) {
     rSum += rMax[t];
@@ -134,7 +158,8 @@ function classifyShape(patch: TokenPatch): Exclude<SymbolShape, "vortex"> {
 }
 
 function harmonic(values: Float32Array, k: number): number {
-  let re = 0, im = 0;
+  let re = 0,
+    im = 0;
   for (let t = 0; t < values.length; t++) {
     const angle = (2 * Math.PI * k * t) / values.length;
     re += values[t] * Math.cos(angle);
@@ -145,7 +170,8 @@ function harmonic(values: Float32Array, k: number): number {
 
 function centerWhiteShare(wh: Uint8Array, size: number, radius: number, ox: number, oy: number): number {
   const lim = (radius * 0.26) ** 2;
-  let hits = 0, total = 0;
+  let hits = 0,
+    total = 0;
   for (let dy = -radius; dy <= radius; dy++) {
     for (let dx = -radius; dx <= radius; dx++) {
       if ((dx - ox) ** 2 + (dy - oy) ** 2 > lim) continue;

@@ -6,10 +6,10 @@
  * `vortex` is the wildcard symbol the yellow quarters carry on top of the four
  * colours.
  */
-export type TargetColour = "red" | "yellow" | "green" | "blue";
+type TargetColour = "red" | "yellow" | "green" | "blue";
 export type TargetShape = "circle" | "triangle" | "hex" | "square";
 
-export interface QuarterTarget {
+interface QuarterTarget {
   colour: TargetColour;
   shape: TargetShape;
   x: number;

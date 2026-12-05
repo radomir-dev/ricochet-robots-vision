@@ -28,13 +28,20 @@ export function locateBoardRegion(gray: Float32Array, width: number, height: num
   return smallOnSquare ? fullFrame(width, height) : { x0, x1, y0, y1, tight: false, mask: blob.mask };
 }
 
-export function regionMedian(data: ArrayLike<number>, width: number, x0: number, x1: number, y0: number, y1: number): number {
+export function regionMedian(
+  data: ArrayLike<number>,
+  width: number,
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+): number {
   const values: number[] = [];
   for (let y = Math.max(0, y0); y < y1; y++) {
     for (let x = Math.max(0, x0); x < x1; x++) values.push(data[y * width + x]);
   }
   if (!values.length) return 0;
-  values.sort((a, b) => a - b);
+  values.toSorted((a, b) => a - b);
   return values[values.length >> 1];
 }
 
@@ -105,7 +112,12 @@ function borderEnergyRatio(energy: Uint8Array, width: number, height: number): n
   return Math.min(...edges) / center;
 }
 
-function largestComponent(energy: Uint8Array, width: number, height: number, threshold: number): { pixels: number[]; mask: Uint8Array } | null {
+function largestComponent(
+  energy: Uint8Array,
+  width: number,
+  height: number,
+  threshold: number,
+): { pixels: number[]; mask: Uint8Array } | null {
   const visited = new Uint8Array(energy.length);
   const stack: number[] = [];
   let best: number[] = [];
@@ -120,10 +132,22 @@ function largestComponent(energy: Uint8Array, width: number, height: number, thr
       pixels.push(i);
       const x = i % width;
       const y = (i - x) / width;
-      if (x > 0 && !visited[i - 1] && energy[i - 1] > threshold) { visited[i - 1] = 1; stack.push(i - 1); }
-      if (x < width - 1 && !visited[i + 1] && energy[i + 1] > threshold) { visited[i + 1] = 1; stack.push(i + 1); }
-      if (y > 0 && !visited[i - width] && energy[i - width] > threshold) { visited[i - width] = 1; stack.push(i - width); }
-      if (y < height - 1 && !visited[i + width] && energy[i + width] > threshold) { visited[i + width] = 1; stack.push(i + width); }
+      if (x > 0 && !visited[i - 1] && energy[i - 1] > threshold) {
+        visited[i - 1] = 1;
+        stack.push(i - 1);
+      }
+      if (x < width - 1 && !visited[i + 1] && energy[i + 1] > threshold) {
+        visited[i + 1] = 1;
+        stack.push(i + 1);
+      }
+      if (y > 0 && !visited[i - width] && energy[i - width] > threshold) {
+        visited[i - width] = 1;
+        stack.push(i - width);
+      }
+      if (y < height - 1 && !visited[i + width] && energy[i + width] > threshold) {
+        visited[i + width] = 1;
+        stack.push(i + width);
+      }
     }
     if (pixels.length > best.length) best = pixels;
   }
@@ -134,8 +158,8 @@ function largestComponent(energy: Uint8Array, width: number, height: number, thr
 }
 
 function boxBounds(pixels: number[], width: number): { x0: number; x1: number; y0: number; y1: number } {
-  const xs = pixels.map((i) => i % width).sort((a, b) => a - b);
-  const ys = pixels.map((i) => Math.floor(i / width)).sort((a, b) => a - b);
+  const xs = pixels.map((i) => i % width).toSorted((a, b) => a - b);
+  const ys = pixels.map((i) => Math.floor(i / width)).toSorted((a, b) => a - b);
   const lo = Math.floor(xs.length * 0.02);
   const hi = Math.min(xs.length - 1, Math.floor(xs.length * 0.98));
   return { x0: xs[lo], x1: xs[hi], y0: ys[lo], y1: ys[hi] };
@@ -146,7 +170,12 @@ function otsu(values: Uint8Array): { threshold: number; darkMean: number; bright
   for (const v of values) hist[v]++;
   let totalSum = 0;
   for (let i = 0; i < 256; i++) totalSum += i * hist[i];
-  let darkWeight = 0, darkSum = 0, threshold = 0, best = 0, darkMean = 0, brightMean = 1;
+  let darkWeight = 0,
+    darkSum = 0,
+    threshold = 0,
+    best = 0,
+    darkMean = 0,
+    brightMean = 1;
   for (let i = 0; i < 256; i++) {
     darkWeight += hist[i];
     if (darkWeight === 0) continue;
@@ -156,7 +185,12 @@ function otsu(values: Uint8Array): { threshold: number; darkMean: number; bright
     const dm = darkSum / darkWeight;
     const bm = (totalSum - darkSum) / brightWeight;
     const variance = darkWeight * brightWeight * (dm - bm) ** 2;
-    if (variance > best) { best = variance; threshold = i; darkMean = dm; brightMean = bm; }
+    if (variance > best) {
+      best = variance;
+      threshold = i;
+      darkMean = dm;
+      brightMean = bm;
+    }
   }
   return { threshold, darkMean, brightMean };
 }

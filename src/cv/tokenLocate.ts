@@ -82,17 +82,26 @@ function findDarkCenter(image: ImageData): { x0: number; y0: number; span: numbe
   let bestY = bestX;
   for (let y = lo; y <= hi; y++) {
     for (let x = lo; x <= hi; x++) {
-      const sum = integral[(y + span) * stride + (x + span)]
-        - integral[y * stride + (x + span)]
-        - integral[(y + span) * stride + x]
-        + integral[y * stride + x];
-      if (sum < best) { best = sum; bestX = x; bestY = y; }
+      const sum =
+        integral[(y + span) * stride + (x + span)] -
+        integral[y * stride + (x + span)] -
+        integral[(y + span) * stride + x] +
+        integral[y * stride + x];
+      if (sum < best) {
+        best = sum;
+        bestX = x;
+        bestY = y;
+      }
     }
   }
   return { x0: bestX, y0: bestY, span };
 }
 
-function findTokenCenter(wb: Float32Array, width: number, box: { x0: number; y0: number; span: number }): { x: number; y: number } {
+function findTokenCenter(
+  wb: Float32Array,
+  width: number,
+  box: { x0: number; y0: number; span: number },
+): { x: number; y: number } {
   const { x0, y0, span } = box;
   const feat = new Float32Array(span * span);
   for (let y = 0; y < span; y++) {
@@ -121,27 +130,46 @@ function findTokenCenter(wb: Float32Array, width: number, box: { x0: number; y0:
           if (dx * dx + dy * dy <= r * r) sum += feat[(y + dy) * span + (x + dx)];
         }
       }
-      if (sum > best) { best = sum; cx = x; cy = y; }
+      if (sum > best) {
+        best = sum;
+        cx = x;
+        cy = y;
+      }
     }
   }
 
   const refineR = Math.round((width / SIZE) * 0.3);
   for (let pass = 0; pass < 2; pass++) {
-    let sx = 0, sy = 0, sw = 0;
+    let sx = 0,
+      sy = 0,
+      sw = 0;
     for (let dy = -refineR; dy <= refineR; dy++) {
       for (let dx = -refineR; dx <= refineR; dx++) {
-        const px = cx + dx, py = cy + dy;
+        const px = cx + dx,
+          py = cy + dy;
         if (px < 0 || py < 0 || px >= span || py >= span || dx * dx + dy * dy > refineR * refineR) continue;
         const w = feat[py * span + px];
-        sx += dx * w; sy += dy * w; sw += w;
+        sx += dx * w;
+        sy += dy * w;
+        sw += w;
       }
     }
-    if (sw > 1e-3) { cx = Math.round(cx + sx / sw); cy = Math.round(cy + sy / sw); }
+    if (sw > 1e-3) {
+      cx = Math.round(cx + sx / sw);
+      cy = Math.round(cy + sy / sw);
+    }
   }
   return { x: x0 + cx, y: y0 + cy };
 }
 
-function samplePatch(wb: Float32Array, width: number, height: number, cx: number, cy: number, radius: number): TokenPatch {
+function samplePatch(
+  wb: Float32Array,
+  width: number,
+  height: number,
+  cx: number,
+  cy: number,
+  radius: number,
+): TokenPatch {
   const size = radius * 2 + 1;
   const h = new Float32Array(size * size);
   const s = new Float32Array(size * size);

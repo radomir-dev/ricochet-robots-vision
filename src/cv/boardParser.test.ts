@@ -40,7 +40,14 @@ function renderSyntheticBoard(quarterIds: [string, string, string, string]): Ima
   return image;
 }
 
-function paint(image: ImageData, left: number, top: number, width: number, height: number, rgb: [number, number, number]): void {
+function paint(
+  image: ImageData,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  rgb: [number, number, number],
+): void {
   const x1 = Math.min(image.width, left + width);
   const y1 = Math.min(image.height, top + height);
   for (let y = Math.max(0, top); y < y1; y++) {

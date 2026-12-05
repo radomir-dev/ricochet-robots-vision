@@ -36,7 +36,12 @@ function emptyRobots(): Board["robots"] {
  * positions the solver reports after each move, so no search happens here.
  */
 export class SolutionPlayer {
-  private readonly buttons: { play: HTMLButtonElement; prev: HTMLButtonElement; next: HTMLButtonElement; reset: HTMLButtonElement };
+  private readonly buttons: {
+    play: HTMLButtonElement;
+    prev: HTMLButtonElement;
+    next: HTMLButtonElement;
+    reset: HTMLButtonElement;
+  };
   private readonly label: HTMLSpanElement;
   private readonly list: HTMLOListElement;
   private steps: MoveStep[] = [];
@@ -208,6 +213,8 @@ export class SolutionPlayer {
     this.buttons.play.textContent = "⏸";
     while (this.playing && this.index < this.steps.length) {
       this.commit(this.index + 1);
+      // Each move waits for the previous animation.
+      // oxlint-disable-next-line no-await-in-loop
       await this.animateStep(this.index, this.token);
     }
     this.stop();

@@ -30,14 +30,20 @@ describe("compare", () => {
       { corners: Array<{ x: number; y: number }> | null; robots?: Record<string, { x: number; y: number } | null> }
     >;
     const rows: unknown[] = [];
-    const files = Object.keys(notes).sort().slice(0, 12);
+    const files = Object.keys(notes).toSorted().slice(0, 12);
 
     for (const file of files) {
       const note = notes[file];
       if (!note.corners) continue;
       const filePath = path.join(ROOT, "samples/board-games", file);
+      // oxlint-disable-next-line no-await-in-loop
       const { data, info } = await sharp(filePath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-      const image = { width: info.width, height: info.height, data: new Uint8ClampedArray(data), colorSpace: "srgb" } as ImageData;
+      const image = {
+        width: info.width,
+        height: info.height,
+        data: new Uint8ClampedArray(data),
+        colorSpace: "srgb",
+      } as ImageData;
       const warped = warp(image, note.corners, WORK);
       const { board, quarters } = parseBoardWithQuarters(warped);
       if (note.robots) board.robots = { ...note.robots } as typeof board.robots;
@@ -48,7 +54,13 @@ describe("compare", () => {
       if (!link) continue;
 
       const result = solve(board, { color: target.colour as never, cell: target.cell });
-      rows.push({ file, target: target.label, cell: target.cell, ours: result.moves?.length ?? null, b64: link.split("#s=")[1] });
+      rows.push({
+        file,
+        target: target.label,
+        cell: target.cell,
+        ours: result.moves?.length ?? null,
+        b64: link.split("#s=")[1],
+      });
     }
     writeFileSync("/tmp/opencode/solve-compare.json", JSON.stringify(rows, null, 1) + "\n");
   }, 300_000);

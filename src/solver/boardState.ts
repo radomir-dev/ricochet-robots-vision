@@ -26,7 +26,7 @@ export interface Board {
   robots: Record<RobotColor, Cell | null>;
 }
 
-export const STEPS: readonly Cell[] = [
+const STEPS: readonly Cell[] = [
   { x: 0, y: -1 },
   { x: 1, y: 0 },
   { x: 0, y: 1 },
@@ -84,8 +84,4 @@ export function indexOf(cell: Cell): number {
 
 export function cellOf(index: number): Cell {
   return { x: index % SIZE, y: Math.floor(index / SIZE) };
-}
-
-export function sameCell(a: Cell | null, b: Cell | null): boolean {
-  return a !== null && b !== null && a.x === b.x && a.y === b.y;
 }

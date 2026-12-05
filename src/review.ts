@@ -115,9 +115,12 @@ function emptyRobots(): Board["robots"] {
 }
 
 async function api<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(path, body === undefined
-    ? undefined
-    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const response = await fetch(
+    path,
+    body === undefined
+      ? undefined
+      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+  );
   if (!response.ok) throw new Error(await response.text());
   return response.json() as Promise<T>;
 }
@@ -194,12 +197,12 @@ function loadImage(file: string): Promise<HTMLImageElement> {
   const cached = imageCache.get(file);
   if (cached) return Promise.resolve(cached);
 
-  return new Promise((resolve, reject) => {
+  return new Promise((done, reject) => {
     const image = new Image();
     image.onload = () => {
       imageCache.set(file, image);
       while (imageCache.size > IMAGE_CACHE_LIMIT) imageCache.delete(imageCache.keys().next().value as string);
-      resolve(image);
+      done(image);
     };
     image.onerror = () => reject(new Error("image failed"));
     image.src = `/api/image/${encodeURIComponent(file)}`;
@@ -229,7 +232,11 @@ async function loadScan(file: string, corners: Point[] | null): Promise<Scan> {
   return result;
 }
 
-async function solveCached(source: Scan, positions: Board["robots"], target: Scan["targets"][number]): Promise<SolveResult> {
+async function solveCached(
+  source: Scan,
+  positions: Board["robots"],
+  target: Scan["targets"][number],
+): Promise<SolveResult> {
   const key = JSON.stringify({ robots: positions, target, quarters: source.quarters.map((quarter) => quarter.id) });
   const cached = solveCache.get(key);
   if (cached) return cached;
@@ -300,21 +307,22 @@ async function paint(): Promise<void> {
 
 const prefetchState = new Map<string, "warming" | "ready">();
 
+function markPrefetch(element: HTMLSpanElement, offset: number): void {
+  const index = current + offset;
+  if (index < 0 || index >= samples.length) {
+    element.className = "prefetch";
+    element.title = "";
+    return;
+  }
+  const file = samples[index].file;
+  const state = prefetchState.get(scanKey(file, notes[file]?.corners ?? null));
+  element.className = state === "ready" ? "prefetch ready" : state === "warming" ? "prefetch warming" : "prefetch";
+  element.title = state === "ready" ? "Next photo is ready" : state === "warming" ? "Preparing the next photo…" : "";
+}
+
 function updatePrefetch(): void {
-  const mark = (element: HTMLSpanElement, offset: number): void => {
-    const index = current + offset;
-    if (index < 0 || index >= samples.length) {
-      element.className = "prefetch";
-      element.title = "";
-      return;
-    }
-    const file = samples[index].file;
-    const state = prefetchState.get(scanKey(file, notes[file]?.corners ?? null));
-    element.className = state === "ready" ? "prefetch ready" : state === "warming" ? "prefetch warming" : "prefetch";
-    element.title = state === "ready" ? "Next photo is ready" : state === "warming" ? "Preparing the next photo…" : "";
-  };
-  mark(prevState, -1);
-  mark(nextState, 1);
+  markPrefetch(prevState, -1);
+  markPrefetch(nextState, 1);
 }
 
 function warmAround(): void {
@@ -324,7 +332,9 @@ function warmAround(): void {
   const run = (): void => {
     for (const index of neighbours) void warm(samples[index].file);
   };
-  const idle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+  const idle = (
+    window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }
+  ).requestIdleCallback;
   if (idle) idle(run, { timeout: 1500 });
   else window.setTimeout(run, 400);
 }
@@ -374,7 +384,7 @@ const warpedCache = new Map<string, ImageData>();
 function warpedImage(source: string): Promise<ImageData> {
   const cached = warpedCache.get(source);
   if (cached) return Promise.resolve(cached);
-  return new Promise((resolve, reject) => {
+  return new Promise((done, reject) => {
     const image = new Image();
     image.onload = () => {
       const canvas = document.createElement("canvas");
@@ -386,7 +396,7 @@ function warpedImage(source: string): Promise<ImageData> {
       const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
       warpedCache.set(source, data);
       while (warpedCache.size > 8) warpedCache.delete(warpedCache.keys().next().value as string);
-      resolve(data);
+      done(data);
     };
     image.onerror = () => reject(new Error("warped image failed"));
     image.src = source;
@@ -535,15 +545,15 @@ pickPasteButton.addEventListener("click", () => {
   void clipboard
     .read()
     .then(async (items) => {
-      for (const item of items) {
-        const type = item.types.find((candidate) => candidate.startsWith("image/"));
-        if (!type) continue;
-        const blob = await item.getType(type);
-        saveStatus.textContent = "";
-        await addImage(blob);
+      const item = items.find((candidate) => candidate.types.some((type) => type.startsWith("image/")));
+      const type = item?.types.find((candidate) => candidate.startsWith("image/"));
+      if (!item || !type) {
+        saveStatus.textContent = "No image in the clipboard";
         return;
       }
-      saveStatus.textContent = "No image in the clipboard";
+      const blob = await item.getType(type);
+      saveStatus.textContent = "";
+      await addImage(blob);
     })
     .catch(() => {
       saveStatus.textContent = "Press Ctrl+V to paste";
@@ -581,9 +591,13 @@ cameraShot.addEventListener("click", () => {
   canvas.width = width;
   canvas.height = height;
   canvas.getContext("2d")?.drawImage(cameraVideo, 0, 0, width, height);
-  canvas.toBlob((blob) => {
-    if (blob) void addImage(blob);
-  }, "image/jpeg", 0.92);
+  canvas.toBlob(
+    (blob) => {
+      if (blob) void addImage(blob);
+    },
+    "image/jpeg",
+    0.92,
+  );
   stopCamera();
 });
 

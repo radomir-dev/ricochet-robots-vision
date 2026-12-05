@@ -11,7 +11,7 @@ import {
   type Target,
 } from "./boardState";
 
-export interface Move {
+interface Move {
   color: RobotColor;
   from: Cell;
   to: Cell;
@@ -20,16 +20,6 @@ export interface Move {
 export interface SolveResult {
   moves: Move[] | null;
   states: number;
-}
-
-export interface SolveRequest {
-  id: number;
-  board: Board;
-  target: Target;
-}
-
-export interface SolveResponse extends SolveResult {
-  id: number;
 }
 
 const MAX_STATES = 500_000;
@@ -75,7 +65,10 @@ export function solve(board: Board, target: Target, maxStates = MAX_STATES): Sol
         movedTo.push(to);
 
         if (robot === goalRobot && to === goalIndex) {
-          return { moves: buildPath(order, parents, movedRobot, movedFrom, movedTo, keys.length - 1), states: seen.size };
+          return {
+            moves: buildPath(order, parents, movedRobot, movedFrom, movedTo, keys.length - 1),
+            states: seen.size,
+          };
         }
       }
     }
@@ -108,7 +101,7 @@ function buildPath(
       to: cellOf(movedTo[node]),
     });
   }
-  return moves.reverse();
+  return moves.toReversed();
 }
 
 function encode(positions: number[]): number {

@@ -21,7 +21,9 @@ function image(width: number, height: number, paint: (x: number, y: number) => [
 }
 
 function lines(count: number, size: number, skew: (index: number) => number): number[] {
-  return Array.from({ length: count + 1 }, (_, index) => (index === count ? size - 1 : index * (size / count) + skew(index)));
+  return Array.from({ length: count + 1 }, (_, index) =>
+    index === count ? size - 1 : index * (size / count) + skew(index),
+  );
 }
 
 describe("rectify", () => {
@@ -44,8 +46,7 @@ describe("rectify", () => {
     const out = rectify(source, { xs: lines(16, size, () => 0), ys: squeezed });
 
     let red = 0;
-    for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) if (out.data[(y * size + x) * 4] > 200) red++;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (out.data[(y * size + x) * 4] > 200) red++;
     expect(red).toBeGreaterThan(0);
     expect(red).toBeLessThan(size * size);
   });

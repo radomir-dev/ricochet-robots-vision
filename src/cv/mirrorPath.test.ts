@@ -62,7 +62,13 @@ describe("boardMirrors", () => {
 });
 
 describe("bounce directions", () => {
-  const cases: Array<{ name: string; from: { x: number; y: number }; dir: 0 | 1 | 2 | 3; left: boolean; expect: { x: number; y: number } }> = [
+  const cases: Array<{
+    name: string;
+    from: { x: number; y: number };
+    dir: 0 | 1 | 2 | 3;
+    left: boolean;
+    expect: { x: number; y: number };
+  }> = [
     { name: "north off a left mirror", from: { x: 8, y: 11 }, dir: 0, left: true, expect: { x: 0, y: 8 } },
     { name: "north off a right mirror", from: { x: 8, y: 11 }, dir: 0, left: false, expect: { x: 15, y: 8 } },
     { name: "south off a left mirror", from: { x: 8, y: 4 }, dir: 2, left: true, expect: { x: 15, y: 8 } },

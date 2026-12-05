@@ -1,4 +1,4 @@
-import { SIZE, createBoard, type Board } from "../solver/boardState";
+import { createBoard, type Board } from "../solver/boardState";
 import { detectCenterSymbol, type CenterSymbol } from "./centerSymbol";
 import { matchQuarters } from "./quarterMatcher";
 import type { GridLines } from "../ui/wallDraw";
@@ -25,9 +25,3 @@ export function parseBoardWithQuarters(image: ImageData): ParsedBoard {
 
   return { board, quarters, centerSymbol, centerOffset: centerBlockOffset(image), grid, margin };
 }
-
-export function parseBoard(image: ImageData): Board {
-  return parseBoardWithQuarters(image).board;
-}
-
-export const BOARD_SIZE = SIZE;

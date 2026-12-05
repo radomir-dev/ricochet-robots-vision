@@ -4,3 +4,6 @@ dist/
 .slim-*/
 *.local
 samples/custom/
+coverage/
+.stryker-tmp/
+reports/

@@ -271,9 +271,23 @@ body.marked-remove #sample-name::after {
   cursor: pointer;
 }
 
-.palette .swatch.red { background: #e04040; }
-.palette .swatch.yellow { background: #e0b81e; }
-.palette .swatch.green { background: #28a860; }
-.palette .swatch.blue { background: #3a68e0; color: #fff; }
-.palette .swatch.vortex { background: #b040c0; color: #fff; }
-.palette .swatch.active { border-color: #0b1017; }
+.palette .swatch.red {
+  background: #e04040;
+}
+.palette .swatch.yellow {
+  background: #e0b81e;
+}
+.palette .swatch.green {
+  background: #28a860;
+}
+.palette .swatch.blue {
+  background: #3a68e0;
+  color: #fff;
+}
+.palette .swatch.vortex {
+  background: #b040c0;
+  color: #fff;
+}
+.palette .swatch.active {
+  border-color: #0b1017;
+}
