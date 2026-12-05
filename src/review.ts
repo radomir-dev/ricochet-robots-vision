@@ -57,7 +57,6 @@ const saveStatus = required<HTMLSpanElement>("#save-status");
 const showPhoto = required<HTMLInputElement>("#show-photo");
 const removeInput = required<HTMLInputElement>("#remove");
 const verifiedInput = required<HTMLInputElement>("#verified");
-const targetsInput = required<HTMLInputElement>("#targets");
 const coordsInput = required<HTMLInputElement>("#coords");
 const solverAnchor = required<HTMLAnchorElement>("#solver-link");
 const fileInput = required<HTMLInputElement>("#file-input");
@@ -418,13 +417,11 @@ function syncTarget(): void {
   if (!scan) return;
   robotPicker.setTargets(
     scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })),
-    targetsInput.checked,
+    true,
   );
   const target = scan.targets[scan.chosen];
   robotPicker.setTarget(target?.cell ?? null, target?.colour ?? "any");
 }
-
-targetsInput.addEventListener("change", () => syncTarget());
 
 function insetCorners(width: number, height: number): Point[] {
   const inset = 0.06;

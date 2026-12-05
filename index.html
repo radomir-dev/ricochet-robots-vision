@@ -2,42 +2,54 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0b1017" />
     <title>Ricochet Robots Vision</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <main>
-      <header>
-        <h1>Ricochet Robots Vision</h1>
-        <p class="hint">Photograph the board, drag the four corners onto it, and scan.</p>
+    <main class="wizard">
+      <header class="wizard-head">
+        <h1>Ricochet Robots</h1>
+        <p id="hint" class="hint">Snap the board and get the shortest route.</p>
       </header>
 
-      <section class="panel">
-        <div class="actions">
-          <label class="button" for="photo-input">Take or choose a photo</label>
-          <input id="photo-input" type="file" accept="image/*" capture="environment" hidden />
-          <button id="scan" type="button" disabled>Scan board</button>
+      <section id="step-photo" class="step">
+        <div class="pick">
+          <label class="button primary big" for="camera-input">Take a photo</label>
+          <input id="camera-input" class="visually-hidden" type="file" accept="image/*" capture="environment" />
+          <label class="button big" for="upload-input">Upload a photo</label>
+          <input id="upload-input" class="visually-hidden" type="file" accept="image/*" />
         </div>
-        <p id="scan-status" class="status"></p>
         <canvas id="photo" class="photo" hidden></canvas>
+        <p id="photo-status" class="status"></p>
+        <div id="photo-actions" class="row" hidden>
+          <button id="redo" type="button">Choose another</button>
+          <button id="to-board" type="button" class="primary">Use this board</button>
+        </div>
       </section>
 
-      <section class="panel" id="board-step" hidden>
-        <div class="board-row">
-          <canvas id="board"></canvas>
-          <div class="controls">
-            <p class="label">Target robot</p>
-            <div id="colors" class="colors"></div>
-            <p class="hint">Click a cell to place the target, then solve.</p>
-            <button id="solve" type="button" disabled>Find shortest path</button>
-            <p id="solve-status" class="status"></p>
-            <a id="solver-link" class="solver-link" href="#" target="_blank" rel="noopener" hidden>Open in solver ↗</a>
-            <p class="label">Rectified board</p>
-            <canvas id="flat" class="flat"></canvas>
-          </div>
+      <section id="step-board" class="step" hidden>
+        <div class="board-tools">
+          <button id="back" type="button">‹</button>
+          <label class="toggle"><input id="show-photo" type="checkbox" /> Show photo</label>
+          <a id="open-solver" class="solver-link" href="#" target="_blank" rel="noopener" hidden>Open in solver ↗</a>
         </div>
+        <div class="board-wrap">
+          <canvas id="board" class="board"></canvas>
+        </div>
+        <p id="board-status" class="status"></p>
+        <section id="player" class="playback" hidden>
+          <button class="player-reset" type="button" title="Back to the start">⏹</button>
+          <button class="player-prev" type="button" title="Previous move">◀</button>
+          <button class="player-play" type="button" title="Play">▶</button>
+          <button class="player-next" type="button" title="Next move">⏭</button>
+          <span class="player-count hint">0 / 0</span>
+          <ol class="steps player-steps"></ol>
+        </section>
+        <p class="credit">
+          Solver by <a href="https://kevincox.ca/" target="_blank" rel="noopener">Kevin Cox</a>
+        </p>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>

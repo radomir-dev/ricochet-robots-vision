@@ -232,7 +232,7 @@ export class RobotPicker {
       ctx.setLineDash([]);
     }
 
-    if (this.showTargets) {
+    if (this.showTargets && !this.showPhoto) {
       ctx.globalAlpha = 0.9;
       for (const mark of this.targets) {
         const cx = (gx(mark.cell.x) + gx(mark.cell.x + 1)) / 2;
