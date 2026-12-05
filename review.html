@@ -24,10 +24,10 @@
           <label class="toggle"><input id="remove" type="checkbox" /> Remove</label>
           <label class="toggle"><input id="coords" type="checkbox" /> Coords</label>
           <label class="toggle"><input id="verified" type="checkbox" /> Verified</label>
-          <a id="solver-link" class="solver-link" href="#" target="_blank" rel="noopener" hidden>Open in solver ↗</a>
-          <button id="prev" type="button">← Prev</button>
+          <a id="solver-link" class="solver-link absent" href="#" target="_blank" rel="noopener">Open in solver ↗</a>
+          <button id="prev" type="button">← Prev <span id="prev-state" class="prefetch"></span></button>
           <span id="counter" class="counter">–</span>
-          <button id="next" type="button">Next →</button>
+          <button id="next" type="button">Next → <span id="next-state" class="prefetch"></span></button>
         </div>
       </header>
 
@@ -41,6 +41,7 @@
         <div class="column">
           <div class="canvas-box">
             <canvas id="flat" class="flat"></canvas>
+            <div id="board-cover" class="canvas-cover" hidden><span class="spinner"></span></div>
           </div>
           <p id="recognized" class="hint"></p>
           <section id="playback" class="playback" hidden>
@@ -48,7 +49,7 @@
             <button id="step-prev" class="player-prev" type="button" title="Previous move">◀</button>
             <button id="play" class="player-play" type="button" title="Play the solution">▶</button>
             <button id="step-next" class="player-next" type="button" title="Next move">⏭</button>
-            <span id="solving" class="spinner" hidden title="Solving"></span>
+            <span class="spinner-slot"><span id="solving" class="spinner" hidden title="Solving"></span></span>
             <span id="step-label" class="hint player-count">0 / 0</span>
             <ol id="steps" class="steps player-steps"></ol>
           </section>

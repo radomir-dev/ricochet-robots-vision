@@ -31,6 +31,7 @@ function required<T extends Element>(selector: string): T {
 const cameraInput = required<HTMLInputElement>("#camera-input");
 const uploadInput = required<HTMLInputElement>("#upload-input");
 const photoCanvas = required<HTMLCanvasElement>("#photo");
+const photoPlaceholder = required<HTMLParagraphElement>("#photo-placeholder");
 const photoStatus = required<HTMLParagraphElement>("#photo-status");
 const photoActions = required<HTMLDivElement>("#photo-actions");
 const redoButton = required<HTMLButtonElement>("#redo");
@@ -107,6 +108,7 @@ async function startPhoto(picked: File): Promise<void> {
   const image = new Image();
   image.onload = async () => {
     photoCanvas.hidden = false;
+    photoPlaceholder.hidden = true;
     picker?.destroy();
     picker = new CornerPicker(photoCanvas, image, insetCorners(image.naturalWidth, image.naturalHeight), onCornersMoved);
     photoStatus.textContent = "Uploading…";
@@ -185,6 +187,7 @@ redoButton.addEventListener("click", () => {
   photoActions.hidden = true;
   photoStatus.textContent = "";
   photoCanvas.hidden = true;
+  photoPlaceholder.hidden = false;
   picker?.destroy();
   picker = null;
   file = null;
@@ -260,7 +263,7 @@ function updateStatus(missing = false): void {
 function applySolution(solution: Solution | null): void {
   player.setSolution(solution);
   playerHost.hidden = !player.visible;
-  openSolver.hidden = !scan?.link;
+  openSolver.classList.toggle("absent", !scan?.link);
   if (scan?.link) openSolver.href = scan.link;
 }
 

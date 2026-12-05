@@ -68,6 +68,9 @@ const cameraShot = required<HTMLButtonElement>("#camera-shot");
 const cameraCancel = required<HTMLButtonElement>("#camera-cancel");
 const playback = required<HTMLDivElement>("#playback");
 const solving = required<HTMLSpanElement>("#solving");
+const boardCover = required<HTMLDivElement>("#board-cover");
+const prevState = required<HTMLSpanElement>("#prev-state");
+const nextState = required<HTMLSpanElement>("#next-state");
 
 const robotPicker = new RobotPicker(
   flatCanvas,
@@ -151,14 +154,13 @@ function show(index: number): void {
   saveStatus.textContent = "";
   recognizedLabel.textContent = "Reading board…";
 
-  // Drop the previous sample from both canvases before the next one loads.
+  // Hide the previous sample behind a neutral cover while the next one loads.
   picker?.destroy();
   picker = null;
-  pickerCanvas.getContext("2d")?.clearRect(0, 0, pickerCanvas.width, pickerCanvas.height);
-  robotPicker.reset();
+  boardCover.hidden = false;
   player.setSolution(null);
   playback.hidden = true;
-  solverAnchor.hidden = true;
+  solverAnchor.classList.add("absent");
   scan = null;
   robots = emptyRobots();
   setSolving(true);
@@ -240,6 +242,7 @@ async function rescan(corners?: Point[] | null): Promise<void> {
   } catch (error) {
     recognizedLabel.textContent = `Recognition failed: ${String(error)}`;
     setSolving(false);
+    boardCover.hidden = true;
   }
 }
 
@@ -268,11 +271,32 @@ async function paint(): Promise<void> {
 
   await resolve();
   setSolving(false);
+  boardCover.hidden = true;
   warmAround();
+}
+
+const prefetchState = new Map<string, "warming" | "ready">();
+
+function updatePrefetch(): void {
+  const mark = (element: HTMLSpanElement, offset: number): void => {
+    const index = current + offset;
+    if (index < 0 || index >= samples.length) {
+      element.className = "prefetch";
+      element.title = "";
+      return;
+    }
+    const file = samples[index].file;
+    const state = prefetchState.get(scanKey(file, notes[file]?.corners ?? null));
+    element.className = state === "ready" ? "prefetch ready" : state === "warming" ? "prefetch warming" : "prefetch";
+    element.title = state === "ready" ? "Next photo is ready" : state === "warming" ? "Preparing the next photo…" : "";
+  };
+  mark(prevState, -1);
+  mark(nextState, 1);
 }
 
 function warmAround(): void {
   const neighbours = [current + 1, current - 1].filter((index) => index >= 0 && index < samples.length);
+  updatePrefetch();
   if (!neighbours.length) return;
   const run = (): void => {
     for (const index of neighbours) void warm(samples[index].file);
@@ -283,17 +307,24 @@ function warmAround(): void {
 }
 
 async function warm(file: string): Promise<void> {
+  const corners = notes[file]?.corners ?? null;
+  const key = scanKey(file, corners);
+  if (prefetchState.get(key) === "ready" || prefetchState.get(key) === "warming") return;
+
+  prefetchState.set(key, "warming");
+  updatePrefetch();
   try {
-    const corners = notes[file]?.corners ?? null;
     const cached = await loadScan(file, corners);
     await warpedImage(cached.warped);
     const saved = notes[file]?.robots;
     const positions = saved ? { ...cached.board.robots, ...saved } : cached.board.robots;
     const target = cached.targets[cached.chosen];
     if (target) await solveCached(cached, positions, target);
+    prefetchState.set(key, "ready");
   } catch {
-    // Prefetching is best effort; the visible path will retry.
+    prefetchState.delete(key);
   }
+  updatePrefetch();
 }
 
 async function resolve(): Promise<void> {
@@ -303,7 +334,7 @@ async function resolve(): Promise<void> {
   setSolving(true);
   try {
     const result = await solveCached(scan, robots, target);
-    solverAnchor.hidden = !result.link;
+    solverAnchor.classList.toggle("absent", !result.link);
     if (result.link) solverAnchor.href = result.link;
     player.setSolution(result.solution ?? null);
     playback.hidden = !player.visible;

@@ -71,9 +71,54 @@ main.review {
   padding: 10px;
 }
 
+.prefetch {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.25;
+}
+
+.prefetch.warming {
+  background: #f59e0b;
+  opacity: 1;
+  animation: prefetch-pulse 1s ease-in-out infinite;
+}
+
+.prefetch.ready {
+  background: #22c55e;
+  opacity: 0.9;
+}
+
+@keyframes prefetch-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
 .counter {
+  min-width: 6ch;
+  text-align: center;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+#sample-name {
+  max-width: 46ch;
+  height: 18px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#recognized {
+  min-height: 2.9em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .compare {
@@ -92,8 +137,20 @@ main.review {
   min-height: 0;
 }
 
+.canvas-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
 .canvas-box {
-  flex: 0 1 auto;
+  position: relative;
+  flex: 0 0 auto;
+  height: min(62vh, 100%);
   min-height: 0;
   display: flex;
   align-items: flex-start;
@@ -166,8 +223,8 @@ main.review {
     order: -1;
   }
 
-  .canvas-box canvas {
-    max-height: 52vh;
+  .canvas-box {
+    height: 52vh;
   }
 
   .playback button {

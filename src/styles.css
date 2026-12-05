@@ -95,17 +95,36 @@ button.primary,
 
 .status {
   margin: 12px 0 0;
-  min-height: 20px;
+  min-height: 2.6em;
   color: var(--muted);
   font-size: 13px;
 }
 
-.photo {
+.photo-box {
+  height: 56vh;
+  margin-top: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+
+.photo-box canvas {
   display: block;
-  width: 100%;
-  margin-top: 14px;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
   border-radius: 10px;
   touch-action: none;
+}
+
+.photo-placeholder {
+  margin: auto;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .board-row {
@@ -159,6 +178,12 @@ button.primary,
   }
 }
 
+.spinner-slot {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+}
+
 .spinner {
   width: 16px;
   height: 16px;
@@ -184,6 +209,11 @@ button.primary,
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
+}
+
+.solver-link.absent {
+  visibility: hidden;
 }
 
 .playback button {
@@ -204,6 +234,7 @@ button.primary,
 
 .steps {
   flex: 1 1 100%;
+  min-height: 108px;
   margin: 0;
   padding: 0;
   list-style: none;
