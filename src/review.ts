@@ -183,9 +183,11 @@ function recognize(): void {
 
   targets = boardTargets(quarters);
   fillTargets(targets);
-  const found = centerSymbol
-    ? locateTarget(quarters, centerSymbol.color === "vortex" ? "any" : centerSymbol.color, centerSymbol.shape)
-    : null;
+  const found = locateTarget(
+    quarters,
+    centerSymbol ? (centerSymbol.color === "vortex" ? "any" : centerSymbol.color) : "any",
+    centerSymbol?.shape ?? "vortex",
+  );
   if (found) {
     const index = targets.findIndex((target) => target.label === found.label && target.cell.x === found.cell.x && target.cell.y === found.cell.y);
     if (index >= 0) targetSelect.selectedIndex = index;

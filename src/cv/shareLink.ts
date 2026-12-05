@@ -16,7 +16,15 @@ export interface BoardTarget {
 
 /** The seventy target a board offers: four per quarter, rotated into place, plus the vortex. */
 export function boardTargets(quarters: readonly Quarter[]): BoardTarget[] {
-  const out: BoardTarget[] = [{ cell: { x: 7, y: 7 }, colour: "any", label: "vortex" }];
+  const out: BoardTarget[] = [];
+  quarters.forEach((quarter, slot) => {
+    const entry = QUARTER_TARGETS[quarter.id];
+    if (entry?.vortex) {
+      const cell = rotateCell(entry.vortex.x, entry.vortex.y, slot as QuadrantSlot);
+      out.push({ cell, colour: "any", label: "vortex" });
+    }
+  });
+  if (out.length === 0) out.push({ cell: { x: 7, y: 7 }, colour: "any", label: "vortex" });
   quarters.forEach((quarter, slot) => {
     for (const target of QUARTER_TARGETS[quarter.id]?.targets ?? []) {
       const cell = rotateCell(target.x, target.y, slot as QuadrantSlot);
@@ -105,7 +113,14 @@ export const DETECTED_SHAPE: Record<string, string> = {
  * symbol is visible — a robot may be standing on it.
  */
 export function locateTarget(quarters: readonly Quarter[], colour: RobotColor | "any", shape: string): BoardTarget | null {
-  if (shape === "vortex") return { cell: { x: 7, y: 7 }, colour: "any", label: "vortex" };
+  if (shape === "vortex") {
+    for (const [slot, quarter] of quarters.entries()) {
+      const vortex = QUARTER_TARGETS[quarter.id]?.vortex;
+      if (vortex)
+        return { cell: rotateCell(vortex.x, vortex.y, slot as QuadrantSlot), colour: "any", label: "vortex" };
+    }
+    return { cell: { x: 7, y: 7 }, colour: "any", label: "vortex" };
+  }
 
   const wanted = DETECTED_SHAPE[shape] ?? shape;
   for (const [slot, quarter] of quarters.entries()) {

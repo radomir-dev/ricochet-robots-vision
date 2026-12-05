@@ -41,7 +41,8 @@ describe("solverLink", () => {
 
     expect(decoded.robots).toEqual([15, 0x34, 0xc7, 0x92, 0xff]);
     expect(decoded.mirrors).toBe(2);
-    expect(decoded.target).toEqual([0x77, 255]);
+    const fallback = boardTargets(quarters)[0];
+    expect(decoded.target).toEqual([(fallback.cell.x << 4) | fallback.cell.y, 255]);
 
     expect(decoded.h.every((word) => (word & 1) !== 0)).toBe(true);
     expect(decoded.v.every((word) => (word & 1) !== 0)).toBe(true);
@@ -80,6 +81,7 @@ describe("solverLink", () => {
     const targets = boardTargets(quarters);
     expect(targets).toHaveLength(17);
     expect(targets[0].label).toBe("vortex");
+    expect(targets[0].cell).not.toEqual({ x: 7, y: 7 });
     expect(new Set(targets.slice(1).map((target) => `${target.cell.x},${target.cell.y}`)).size).toBeGreaterThan(8);
   });
 
