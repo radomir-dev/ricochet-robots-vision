@@ -43,6 +43,7 @@ const saveStatus = required<HTMLSpanElement>("#save-status");
 const showPhoto = required<HTMLInputElement>("#show-photo");
 const removeInput = required<HTMLInputElement>("#remove");
 const verifiedInput = required<HTMLInputElement>("#verified");
+const targetsInput = required<HTMLInputElement>("#targets");
 const solverAnchor = required<HTMLAnchorElement>("#solver-link");
 const targetSelect = required<HTMLSelectElement>("#target");
 
@@ -221,6 +222,7 @@ function updateLink(board: Board, quarters: readonly Quarter[]): void {
   lastBoard = board;
   lastQuarters = quarters;
   const chosen = targets[Number(targetSelect.selectedIndex)] ?? null;
+  robotPicker.setTargets(targets, targetsInput.checked);
   robotPicker.setTarget(chosen?.cell ?? null, chosen?.colour ?? "any");
   const link = solverLink(board, quarters, chosen);
   solverAnchor.hidden = link === null;
@@ -272,6 +274,10 @@ async function go(step: number): Promise<void> {
 removeInput.addEventListener("change", () => {
   document.body.classList.toggle("marked-remove", removeInput.checked);
   scheduleSave();
+});
+
+targetsInput.addEventListener("change", () => {
+  if (lastBoard) updateLink(lastBoard, lastQuarters);
 });
 
 verifiedInput.addEventListener("change", () => scheduleSave());

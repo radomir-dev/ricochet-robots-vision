@@ -14,6 +14,8 @@ export class RobotPicker {
   private symbol: CenterSymbol | null = null;
   private target: { x: number; y: number } | null = null;
   private targetColour: RobotColor | "any" = "any";
+  private targets: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any" }> = [];
+  private showTargets = false;
   private quarters: readonly Quarter[] | null = null;
   private showPhoto = true;
   private image: ImageData | null = null;
@@ -62,6 +64,12 @@ export class RobotPicker {
         this.parked[color] = { x: 1 + index * 3, y: SIZE - 1 };
       }
     });
+    this.render();
+  }
+
+  setTargets(list: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any" }>, show: boolean): void {
+    this.targets = list;
+    this.showTargets = show;
     this.render();
   }
 
@@ -153,6 +161,22 @@ export class RobotPicker {
       ctx.setLineDash([]);
     }
 
+    if (this.showTargets) {
+      for (const mark of this.targets) {
+        const cx = (gx(mark.cell.x) + gx(mark.cell.x + 1)) / 2;
+        const cy = (gy(mark.cell.y) + gy(mark.cell.y + 1)) / 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, cell * 0.16, 0, Math.PI * 2);
+        ctx.fillStyle = mark.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[mark.colour];
+        ctx.globalAlpha = 0.9;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = Math.max(1, cell * 0.03);
+        ctx.strokeStyle = "#0f172a";
+        ctx.stroke();
+      }
+    }
+
     if (this.target) {
       const x0 = gx(this.target.x);
       const x1 = gx(this.target.x + 1);
@@ -165,6 +189,22 @@ export class RobotPicker {
       ctx.strokeStyle = colour;
       ctx.strokeRect(x0 + 4, y0 + 4, x1 - x0 - 8, y1 - y0 - 8);
     }
+
+    ctx.font = `${Math.round(cell * 0.26)}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i < SIZE; i++) {
+      const cx = (gx(i) + gx(i + 1)) / 2;
+      const cy = (gy(i) + gy(i + 1)) / 2;
+      for (const [text, px, py] of [[String(i), cx, cell * 0.22], [String(i), cell * 0.22, cy]] as const) {
+        ctx.fillStyle = "rgba(248, 250, 252, 0.75)";
+        ctx.fillRect(px - cell * 0.16, py - cell * 0.14, cell * 0.32, cell * 0.28);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(text, px, py);
+      }
+    }
+    ctx.textAlign = "start";
+    ctx.textBaseline = "alphabetic";
   }
 
   private onDown(event: PointerEvent): void {
