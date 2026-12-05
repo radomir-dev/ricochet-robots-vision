@@ -360,7 +360,8 @@ function animateStep(index: number, token: number): Promise<void> {
   const before = positionsAt(index - 1);
   const after = positionsAt(index);
   const start = before[colour];
-  const path = step.path && step.path.length > 1 ? step.path : start && after[colour] ? [start, after[colour] as Cell] : null;
+  const reported = Array.isArray(step.path) ? step.path.filter((cell) => cell && typeof cell.x === "number") : [];
+  const path = reported.length > 1 ? reported : start && after[colour] ? [start, after[colour] as Cell] : null;
 
   if (!start || !path) {
     robotPicker.setRobotsOnly(after);

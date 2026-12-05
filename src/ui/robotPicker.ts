@@ -45,8 +45,8 @@ export class RobotPicker {
     this.listeners.abort();
   }
 
-  setMirrors(mirrors: Array<{ x: number; y: number; left: boolean; colour: RobotColor }>): void {
-    this.mirrors = mirrors;
+  setMirrors(mirrors: Array<{ x: number; y: number; left: boolean; colour: RobotColor }> | null | undefined): void {
+    this.mirrors = Array.isArray(mirrors) ? mirrors : [];
     this.render();
   }
 
@@ -115,7 +115,8 @@ export class RobotPicker {
   }
 
   setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void {
-    this.moving = moving;
+    const valid = moving?.from && moving.to && Number.isFinite(moving.t);
+    this.moving = valid ? moving : null;
     this.render();
   }
 
@@ -209,10 +210,14 @@ export class RobotPicker {
       const placed = this.robots[color];
       const position = placed ?? this.parked[color];
       if (!position) continue;
-      const from = this.moving && this.moving.colour === color ? this.cellCenter(this.moving.from) : null;
-      const to = this.moving && this.moving.colour === color ? this.cellCenter(this.moving.to) : null;
+      const moving = this.moving && this.moving.colour === color ? this.moving : null;
       const centre = this.cellCenter(position);
-      const center = from && to ? { x: from.x + (to.x - from.x) * this.moving!.t, y: from.y + (to.y - from.y) * this.moving!.t } : centre;
+      let center = centre;
+      if (moving) {
+        const from = this.cellCenter(moving.from);
+        const to = this.cellCenter(moving.to);
+        center = { x: from.x + (to.x - from.x) * moving.t, y: from.y + (to.y - from.y) * moving.t };
+      }
 
       ctx.beginPath();
       ctx.arc(center.x, center.y, cell * 0.32, 0, Math.PI * 2);
@@ -319,8 +324,9 @@ export class RobotPicker {
     this.onDrag();
   }
 
-  private cellCenter(position: Cell): { x: number; y: number } {
+  private cellCenter(position: Cell | null | undefined): { x: number; y: number } {
     const cell = this.canvas.width / SIZE;
+    if (!position) return { x: cell / 2, y: cell / 2 };
     const grid = this.showPhoto ? this.grid : null;
     const left = grid?.xs[position.x] ?? position.x * cell;
     const right = grid?.xs[position.x + 1] ?? (position.x + 1) * cell;
