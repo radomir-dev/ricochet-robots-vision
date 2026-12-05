@@ -81,6 +81,7 @@ const cameraShot = required<HTMLButtonElement>("#camera-shot");
 const cameraCancel = required<HTMLButtonElement>("#camera-cancel");
 const playback = required<HTMLDivElement>("#playback");
 const playButton = required<HTMLButtonElement>("#play");
+const resetButton = required<HTMLButtonElement>("#step-reset");
 const stepPrev = required<HTMLButtonElement>("#step-prev");
 const stepNext = required<HTMLButtonElement>("#step-next");
 const stepLabel = required<HTMLSpanElement>("#step-label");
@@ -288,11 +289,11 @@ let steps: MoveStep[] = [];
 let stepIndex = 0;
 let playing = false;
 let animation = 0;
+let animationToken = 0;
 
 function setSolution(solution: Solution | null): void {
   stopPlayback();
   steps = solution?.steps ?? [];
-  stepIndex = 0;
   playback.hidden = steps.length === 0;
   stepList.replaceChildren();
   steps.forEach((step, index) => {
@@ -304,8 +305,7 @@ function setSolution(solution: Solution | null): void {
     });
     stepList.append(item);
   });
-  stepLabel.textContent = `0 / ${steps.length}`;
-  showStep(0);
+  renderStep(0);
 }
 
 function positionsAt(index: number): Board["robots"] {
@@ -323,44 +323,63 @@ function startRobots(): Array<Cell | null> {
   return ROBOT_ORDER.map((colour) => robots[colour]);
 }
 
-function showStep(index: number): void {
+function commit(index: number): void {
   stepIndex = Math.min(Math.max(index, 0), steps.length);
   stepLabel.textContent = `${stepIndex} / ${steps.length}`;
   Array.from(stepList.children).forEach((item, i) => item.classList.toggle("active", i === stepIndex - 1));
   const active = stepList.children[stepIndex - 1] as HTMLElement | undefined;
   active?.scrollIntoView({ block: "nearest" });
+}
+
+function renderStep(index: number): void {
+  commit(index);
   robotPicker.setMoving(null);
   robotPicker.setRobotsOnly(positionsAt(stepIndex));
 }
 
-async function goTo(index: number): Promise<void> {
-  const to = Math.min(Math.max(index, 0), steps.length);
-  if (Math.abs(to - stepIndex) === 1) await animateBetween(stepIndex, to);
-  else showStep(to);
+function cancelAnimation(): void {
+  animationToken++;
+  if (animation) cancelAnimationFrame(animation);
+  animation = 0;
+  robotPicker.setMoving(null);
 }
 
 function stopPlayback(): void {
   playing = false;
-  if (animation) cancelAnimationFrame(animation);
-  animation = 0;
   playButton.textContent = "▶";
+  cancelAnimation();
 }
 
-function animateBetween(fromIndex: number, toIndex: number): Promise<void> {
+async function goTo(index: number): Promise<void> {
+  cancelAnimation();
+  const to = Math.min(Math.max(index, 0), steps.length);
+  if (to === stepIndex) return;
+  const from = stepIndex;
+  commit(to);
+  if (Math.abs(to - from) !== 1) {
+    robotPicker.setRobotsOnly(positionsAt(to));
+    return;
+  }
+  await animateBetween(from, to, animationToken);
+}
+
+function animateBetween(fromIndex: number, toIndex: number, token: number): Promise<void> {
   const step = steps[Math.max(fromIndex, toIndex) - 1];
   const forward = toIndex > fromIndex;
   const colour = ROBOT_ORDER[step.robot];
   const start = positionsAt(fromIndex)[colour];
   const end = positionsAt(toIndex)[colour];
   if (!start || !end || (start.x === end.x && start.y === end.y)) {
-    showStep(toIndex);
+    robotPicker.setRobotsOnly(positionsAt(toIndex));
     return Promise.resolve();
   }
 
-  const duration = 220 + 40 * Math.abs(end.x - start.x || end.y - start.y);
+  const distance = Math.abs(end.x - start.x) + Math.abs(end.y - start.y);
+  const duration = 180 + 45 * distance;
   return new Promise((done) => {
     const started = performance.now();
     const frame = (now: number): void => {
+      if (token !== animationToken) return done();
       const progress = Math.min(1, (now - started) / duration);
       const t = forward ? progress : 1 - progress;
       robotPicker.setRobotsOnly(positionsAt(forward ? fromIndex : toIndex));
@@ -370,7 +389,7 @@ function animateBetween(fromIndex: number, toIndex: number): Promise<void> {
         return;
       }
       robotPicker.setMoving(null);
-      showStep(toIndex);
+      robotPicker.setRobotsOnly(positionsAt(toIndex));
       done();
     };
     animation = requestAnimationFrame(frame);
@@ -379,10 +398,14 @@ function animateBetween(fromIndex: number, toIndex: number): Promise<void> {
 
 async function play(): Promise<void> {
   if (!steps.length) return;
+  if (stepIndex >= steps.length) renderStep(0);
   playing = true;
   playButton.textContent = "⏸";
-  if (stepIndex >= steps.length) showStep(0);
-  while (playing && stepIndex < steps.length) await animateBetween(stepIndex, stepIndex + 1);
+  while (playing && stepIndex < steps.length) {
+    const from = stepIndex;
+    commit(from + 1);
+    await animateBetween(from, from + 1, animationToken);
+  }
   stopPlayback();
 }
 
@@ -399,6 +422,11 @@ stepPrev.addEventListener("click", () => {
 stepNext.addEventListener("click", () => {
   stopPlayback();
   void goTo(stepIndex + 1);
+});
+
+resetButton.addEventListener("click", () => {
+  stopPlayback();
+  renderStep(0);
 });
 
 function onCornersMoved(): void {
