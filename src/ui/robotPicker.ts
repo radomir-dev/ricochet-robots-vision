@@ -17,6 +17,7 @@ export class RobotPicker {
   private targetColour: RobotColor | "any" = "any";
   private targets: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any"; shape?: string }> = [];
   private showTargets = false;
+  private showCoords = false;
   private pulse = 0;
   private moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null = null;
   private pulseTimer: number | null = null;
@@ -41,6 +42,11 @@ export class RobotPicker {
 
   destroy(): void {
     this.listeners.abort();
+  }
+
+  setShowCoords(show: boolean): void {
+    this.showCoords = show;
+    this.render();
   }
 
   setShowPhoto(show: boolean): void {
@@ -222,6 +228,8 @@ export class RobotPicker {
       ctx.strokeRect(x0 + 4 - grow, y0 + 4 - grow, x1 - x0 - 8 + grow * 2, y1 - y0 - 8 + grow * 2);
       ctx.globalAlpha = 1;
     }
+
+    if (!this.showCoords) return;
 
     ctx.font = `${Math.round(cell * 0.26)}px sans-serif`;
     ctx.textAlign = "center";

@@ -68,6 +68,7 @@ const showPhoto = required<HTMLInputElement>("#show-photo");
 const removeInput = required<HTMLInputElement>("#remove");
 const verifiedInput = required<HTMLInputElement>("#verified");
 const targetsInput = required<HTMLInputElement>("#targets");
+const coordsInput = required<HTMLInputElement>("#coords");
 const solverAnchor = required<HTMLAnchorElement>("#solver-link");
 const fileInput = required<HTMLInputElement>("#file-input");
 const pickFileButton = required<HTMLButtonElement>("#pick-file");
@@ -142,6 +143,8 @@ function show(index: number): void {
   history.replaceState(null, "", url);
   prevButton.disabled = current === 0;
   nextButton.disabled = current === samples.length - 1;
+  coordsInput.checked = false;
+  robotPicker.setShowCoords(false);
   removeInput.checked = entry?.remove ?? false;
   verifiedInput.checked = entry?.verified ?? false;
   document.body.classList.toggle("marked-remove", removeInput.checked);
@@ -581,6 +584,7 @@ removeInput.addEventListener("change", () => {
 
 verifiedInput.addEventListener("change", () => scheduleSave());
 showPhoto.addEventListener("change", () => robotPicker.setShowPhoto(showPhoto.checked));
+coordsInput.addEventListener("change", () => robotPicker.setShowCoords(coordsInput.checked));
 prevButton.addEventListener("click", () => void go(-1));
 nextButton.addEventListener("click", () => void go(1));
 
