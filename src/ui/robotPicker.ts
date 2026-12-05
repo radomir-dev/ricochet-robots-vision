@@ -17,6 +17,8 @@ export class RobotPicker {
   private targetColour: RobotColor | "any" = "any";
   private targets: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any"; shape?: string }> = [];
   private showTargets = false;
+  private pulse = 0;
+  private pulseTimer: number | null = null;
   private quarters: readonly Quarter[] | null = null;
   private showPhoto = true;
   private image: ImageData | null = null;
@@ -77,6 +79,16 @@ export class RobotPicker {
   setTarget(cell: { x: number; y: number } | null, colour: RobotColor | "any" = "any"): void {
     this.target = cell;
     this.targetColour = colour;
+    if (this.pulseTimer !== null) {
+      window.clearInterval(this.pulseTimer);
+      this.pulseTimer = null;
+    }
+    if (cell) {
+      this.pulseTimer = window.setInterval(() => {
+        this.pulse = (this.pulse + 1) % 20;
+        this.render();
+      }, 90);
+    }
     this.render();
   }
 
@@ -179,11 +191,15 @@ export class RobotPicker {
       const y0 = gy(this.target.y);
       const y1 = gy(this.target.y + 1);
       const colour = this.targetColour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[this.targetColour];
-      ctx.lineWidth = Math.max(3, cell * 0.11);
+      const beat = Math.abs(Math.sin((this.pulse / 20) * Math.PI));
+      const grow = cell * 0.06 * beat;
+      ctx.lineWidth = Math.max(3, cell * (0.09 + 0.04 * beat));
       ctx.strokeStyle = "#0f172a";
-      ctx.strokeRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2);
+      ctx.strokeRect(x0 + 1 - grow, y0 + 1 - grow, x1 - x0 - 2 + grow * 2, y1 - y0 - 2 + grow * 2);
+      ctx.globalAlpha = 0.6 + 0.4 * beat;
       ctx.strokeStyle = colour;
-      ctx.strokeRect(x0 + 4, y0 + 4, x1 - x0 - 8, y1 - y0 - 8);
+      ctx.strokeRect(x0 + 4 - grow, y0 + 4 - grow, x1 - x0 - 8 + grow * 2, y1 - y0 - 8 + grow * 2);
+      ctx.globalAlpha = 1;
     }
 
     ctx.font = `${Math.round(cell * 0.26)}px sans-serif`;
