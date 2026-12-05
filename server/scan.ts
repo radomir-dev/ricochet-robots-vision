@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { detectBoardCorners } from "../src/cv/corners";
 import { parseBoardWithQuarters } from "../src/cv/boardParser";
 import { rectify } from "../src/cv/rectify";
+import { boardMirrors } from "../src/cv/mirrorPath";
 import { warp, type Point } from "../src/cv/homography";
 import { boardTargets, locateTarget, solverLink, type BoardTarget } from "../src/cv/shareLink";
 import { solveBoard } from "./solve";
@@ -47,6 +48,12 @@ export async function scanImage(imagePath: string, corners?: Point[] | null): Pr
   })) as { link: string | null; solution: unknown };
 
   return {
+    mirrors: [...boardMirrors(parsed.quarters).values()].map((mirror) => ({
+      x: mirror.cell.x,
+      y: mirror.cell.y,
+      left: mirror.left,
+      colour: mirror.colour,
+    })),
     link: solved.link,
     solution: solved.solution,
     corners: quad.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })),
@@ -72,6 +79,7 @@ export interface ScanResult {
   centerSymbol: unknown;
   centerOffset: Rectangle;
   grid: { xs: number[]; ys: number[] };
+  mirrors: Array<{ x: number; y: number; left: boolean; colour: string }>;
   link: string | null;
   solution: unknown;
   targets: BoardTarget[];

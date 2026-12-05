@@ -33,6 +33,7 @@ interface MoveStep {
   robot: number;
   direction: string;
   robots: Array<Cell | null>;
+  path?: Cell[];
 }
 
 interface Solution {
@@ -48,6 +49,7 @@ interface Scan {
   centerSymbol: (CenterSymbol & { cell: Cell }) | null;
   centerOffset: Cell;
   grid: { xs: number[]; ys: number[] };
+  mirrors: Array<{ x: number; y: number; left: boolean; colour: RobotColor }>;
   targets: Target[];
   chosen: number;
   link: string | null;
@@ -195,6 +197,7 @@ async function paint(): Promise<void> {
   };
   const image = await warpedImage(scan.warped);
   robotPicker.setRobots(image, board, scan.grid, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
+  robotPicker.setMirrors(scan.mirrors);
   syncTarget();
 
   const labels = scan.quarters.map((q) => q.id).join(" · ");
@@ -348,36 +351,40 @@ async function goTo(index: number, animate: boolean): Promise<void> {
     robotPicker.setRobotsOnly(positionsAt(to));
     return;
   }
-  await animateBetween(from, to, animationToken);
+  await animateStep(Math.max(to, from), animationToken);
 }
 
-function animateBetween(fromIndex: number, toIndex: number, token: number): Promise<void> {
-  const step = steps[Math.max(fromIndex, toIndex) - 1];
-  const forward = toIndex > fromIndex;
+function animateStep(index: number, token: number): Promise<void> {
+  const step = steps[index - 1];
   const colour = ROBOT_ORDER[step.robot];
-  const start = positionsAt(fromIndex)[colour];
-  const end = positionsAt(toIndex)[colour];
-  if (!start || !end || (start.x === end.x && start.y === end.y)) {
-    robotPicker.setRobotsOnly(positionsAt(toIndex));
+  const before = positionsAt(index - 1);
+  const after = positionsAt(index);
+  const start = before[colour];
+  const path = step.path && step.path.length > 1 ? step.path : start && after[colour] ? [start, after[colour] as Cell] : null;
+
+  if (!start || !path) {
+    robotPicker.setRobotsOnly(after);
     return Promise.resolve();
   }
 
-  const distance = Math.abs(end.x - start.x) + Math.abs(end.y - start.y);
-  const duration = 180 + 45 * distance;
+  const segments = path.length - 1;
+  const duration = Math.max(220, 90 * segments);
   return new Promise((done) => {
     const started = performance.now();
     const frame = (now: number): void => {
       if (token !== animationToken) return done();
       const progress = Math.min(1, (now - started) / duration);
-      const t = forward ? progress : 1 - progress;
-      robotPicker.setRobotsOnly(positionsAt(forward ? fromIndex : toIndex));
-      robotPicker.setMoving({ colour, from: start, to: end, t });
+      const position = progress * segments;
+      const segment = Math.min(segments - 1, Math.floor(position));
+      const local = position - segment;
+      robotPicker.setRobotsOnly(before);
+      robotPicker.setMoving({ colour, from: path[segment], to: path[segment + 1], t: local });
       if (progress < 1) {
         animation = requestAnimationFrame(frame);
         return;
       }
       robotPicker.setMoving(null);
-      robotPicker.setRobotsOnly(positionsAt(toIndex));
+      robotPicker.setRobotsOnly(after);
       done();
     };
     animation = requestAnimationFrame(frame);
@@ -390,9 +397,8 @@ async function play(): Promise<void> {
   playing = true;
   playButton.textContent = "⏸";
   while (playing && stepIndex < steps.length) {
-    const from = stepIndex;
-    commit(from + 1);
-    await animateBetween(from, from + 1, animationToken);
+    commit(stepIndex + 1);
+    await animateStep(stepIndex, animationToken);
   }
   stopPlayback();
 }

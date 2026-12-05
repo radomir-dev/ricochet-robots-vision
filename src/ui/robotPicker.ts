@@ -18,6 +18,7 @@ export class RobotPicker {
   private targets: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any"; shape?: string }> = [];
   private showTargets = false;
   private showCoords = false;
+  private mirrors: Array<{ x: number; y: number; left: boolean; colour: RobotColor }> = [];
   private pulse = 0;
   private moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null = null;
   private pulseTimer: number | null = null;
@@ -42,6 +43,11 @@ export class RobotPicker {
 
   destroy(): void {
     this.listeners.abort();
+  }
+
+  setMirrors(mirrors: Array<{ x: number; y: number; left: boolean; colour: RobotColor }>): void {
+    this.mirrors = mirrors;
+    this.render();
   }
 
   setShowCoords(show: boolean): void {
@@ -147,7 +153,27 @@ export class RobotPicker {
         skipCenterCross: true,
       });
     }
-    ctx.globalAlpha = 0.85;
+    if (!this.showPhoto) {
+      ctx.lineWidth = Math.max(2, cell * 0.12);
+      for (const mirror of this.mirrors) {
+        const x0 = gx(mirror.x);
+        const x1 = gx(mirror.x + 1);
+        const y0 = gy(mirror.y);
+        const y1 = gy(mirror.y + 1);
+        ctx.strokeStyle = ROBOT_COLORS_CSS[mirror.colour];
+        ctx.beginPath();
+        if (mirror.left) {
+          ctx.moveTo(x0 + cell * 0.18, y1 - cell * 0.18);
+          ctx.lineTo(x1 - cell * 0.18, y0 + cell * 0.18);
+        } else {
+          ctx.moveTo(x0 + cell * 0.18, y0 + cell * 0.18);
+          ctx.lineTo(x1 - cell * 0.18, y1 - cell * 0.18);
+        }
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.85;
+    }
+
     const block = { x0: gx(7), y0: gy(7), x1: gx(9), y1: gy(9) };
     drawCenterSymbol(ctx, this.symbol, block, ROBOT_COLORS_CSS);
     ctx.globalAlpha = 1;
