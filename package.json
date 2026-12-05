@@ -17,7 +17,8 @@
     "format:check": "oxfmt --check .",
     "knip": "knip",
     "check": "npm run lint && npm run format:check && npm run knip && tsc --noEmit",
-    "test:mutation": "stryker run"
+    "test:mutation": "stryker run",
+    "doctor": "node scripts/doctor.mjs"
   },
   "devDependencies": {
     "@stryker-mutator/core": "^10.1.1",
@@ -25,7 +26,9 @@
     "@types/node": "^26.6.11",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@vitest/coverage-v8": "^5.1.2",
+    "execa": "^10.2.1",
     "knip": "^6.52.0",
+    "listr2": "^11.4.1",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "sharp": "^0.35.6",
