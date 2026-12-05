@@ -109,8 +109,9 @@ export class RobotPicker {
       ctx.fillRect(0, 0, size, size);
     }
 
-    const gx = (index: number): number => this.grid?.xs[index] ?? index * cell;
-    const gy = (index: number): number => this.grid?.ys[index] ?? index * cell;
+    const grid = this.showPhoto ? this.grid : null;
+    const gx = (index: number): number => grid?.xs[index] ?? index * cell;
+    const gy = (index: number): number => grid?.ys[index] ?? index * cell;
 
     ctx.strokeStyle = this.showPhoto ? "rgba(148, 163, 184, 0.25)" : "#cbd5e1";
     ctx.lineWidth = 1;
@@ -125,7 +126,7 @@ export class RobotPicker {
 
     if (this.board) {
       drawWalls(ctx, this.board, cell, this.showPhoto ? "rgba(14, 165, 233, 0.85)" : "#334155", 0.18, {
-        grid: this.grid ?? undefined,
+        grid: grid ?? undefined,
         skipCenterCross: true,
       });
     }
@@ -266,10 +267,11 @@ export class RobotPicker {
 
   private cellCenter(position: Cell): { x: number; y: number } {
     const cell = this.canvas.width / SIZE;
-    const left = this.grid?.xs[position.x] ?? position.x * cell;
-    const right = this.grid?.xs[position.x + 1] ?? (position.x + 1) * cell;
-    const top = this.grid?.ys[position.y] ?? position.y * cell;
-    const bottom = this.grid?.ys[position.y + 1] ?? (position.y + 1) * cell;
+    const grid = this.showPhoto ? this.grid : null;
+    const left = grid?.xs[position.x] ?? position.x * cell;
+    const right = grid?.xs[position.x + 1] ?? (position.x + 1) * cell;
+    const top = grid?.ys[position.y] ?? position.y * cell;
+    const bottom = grid?.ys[position.y + 1] ?? (position.y + 1) * cell;
     return { x: (left + right) / 2, y: (top + bottom) / 2 };
   }
 
