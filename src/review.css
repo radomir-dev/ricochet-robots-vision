@@ -36,6 +36,7 @@ main.review {
 
 .playback {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -44,9 +45,29 @@ main.review {
   display: none;
 }
 
-.playback input[type="range"] {
-  flex: 1 1 auto;
-  min-width: 120px;
+.steps {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 3;
+  column-gap: 18px;
+  max-height: 18vh;
+  overflow: auto;
+}
+
+.steps li {
+  break-inside: avoid;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.steps li.active {
+  background: rgba(96, 165, 250, 0.22);
+  color: #f8fafc;
 }
 
 .camera {
@@ -82,6 +103,7 @@ main.review {
 .compare {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
   gap: 20px;
   min-height: 0;
 }
@@ -95,17 +117,17 @@ main.review {
 }
 
 .canvas-box {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   overflow: hidden;
 }
 
 .canvas-box canvas {
   max-width: 100%;
-  max-height: 100%;
+  max-height: min(62vh, 100%);
   width: auto;
   height: auto;
   border-radius: 10px;

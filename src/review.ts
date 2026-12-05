@@ -83,9 +83,8 @@ const playback = required<HTMLDivElement>("#playback");
 const playButton = required<HTMLButtonElement>("#play");
 const stepPrev = required<HTMLButtonElement>("#step-prev");
 const stepNext = required<HTMLButtonElement>("#step-next");
-const stepRange = required<HTMLInputElement>("#step-range");
 const stepLabel = required<HTMLSpanElement>("#step-label");
-const stepMove = required<HTMLSpanElement>("#step-move");
+const stepList = required<HTMLOListElement>("#steps");
 
 const robotPicker = new RobotPicker(flatCanvas, () => {
   unverify();
@@ -295,8 +294,17 @@ function setSolution(solution: Solution | null): void {
   steps = solution?.steps ?? [];
   stepIndex = 0;
   playback.hidden = steps.length === 0;
-  stepRange.max = String(steps.length);
-  stepRange.value = "0";
+  stepList.replaceChildren();
+  steps.forEach((step, index) => {
+    const item = document.createElement("li");
+    item.textContent = `${index + 1}. ${ROBOT_ORDER[step.robot]} ${ARROWS[step.direction] ?? step.direction}`;
+    item.addEventListener("click", () => {
+      stopPlayback();
+      void goTo(index + 1);
+    });
+    stepList.append(item);
+  });
+  stepLabel.textContent = `0 / ${steps.length}`;
   showStep(0);
 }
 
@@ -317,12 +325,18 @@ function startRobots(): Array<Cell | null> {
 
 function showStep(index: number): void {
   stepIndex = Math.min(Math.max(index, 0), steps.length);
-  stepRange.value = String(stepIndex);
   stepLabel.textContent = `${stepIndex} / ${steps.length}`;
-  const step = stepIndex > 0 ? steps[stepIndex - 1] : null;
-  stepMove.textContent = step ? `${ROBOT_ORDER[step.robot]} ${ARROWS[step.direction] ?? step.direction}` : "";
+  Array.from(stepList.children).forEach((item, i) => item.classList.toggle("active", i === stepIndex - 1));
+  const active = stepList.children[stepIndex - 1] as HTMLElement | undefined;
+  active?.scrollIntoView({ block: "nearest" });
   robotPicker.setMoving(null);
   robotPicker.setRobotsOnly(positionsAt(stepIndex));
+}
+
+async function goTo(index: number): Promise<void> {
+  const to = Math.min(Math.max(index, 0), steps.length);
+  if (Math.abs(to - stepIndex) === 1) await animateBetween(stepIndex, to);
+  else showStep(to);
 }
 
 function stopPlayback(): void {
@@ -332,29 +346,31 @@ function stopPlayback(): void {
   playButton.textContent = "▶";
 }
 
-function animateStep(to: number): Promise<void> {
-  const step = steps[to - 1];
-  const from = positionsAt(to - 1);
+function animateBetween(fromIndex: number, toIndex: number): Promise<void> {
+  const step = steps[Math.max(fromIndex, toIndex) - 1];
+  const forward = toIndex > fromIndex;
   const colour = ROBOT_ORDER[step.robot];
-  const start = from[colour];
-  const end = positionsAt(to)[colour];
-  if (!start || !end) {
-    showStep(to);
-    return new Promise((done) => done());
+  const start = positionsAt(fromIndex)[colour];
+  const end = positionsAt(toIndex)[colour];
+  if (!start || !end || (start.x === end.x && start.y === end.y)) {
+    showStep(toIndex);
+    return Promise.resolve();
   }
 
-  const duration = 260;
+  const duration = 220 + 40 * Math.abs(end.x - start.x || end.y - start.y);
   return new Promise((done) => {
     const started = performance.now();
     const frame = (now: number): void => {
-      const t = Math.min(1, (now - started) / duration);
+      const progress = Math.min(1, (now - started) / duration);
+      const t = forward ? progress : 1 - progress;
+      robotPicker.setRobotsOnly(positionsAt(forward ? fromIndex : toIndex));
       robotPicker.setMoving({ colour, from: start, to: end, t });
-      if (t < 1) {
+      if (progress < 1) {
         animation = requestAnimationFrame(frame);
         return;
       }
       robotPicker.setMoving(null);
-      showStep(to);
+      showStep(toIndex);
       done();
     };
     animation = requestAnimationFrame(frame);
@@ -366,7 +382,7 @@ async function play(): Promise<void> {
   playing = true;
   playButton.textContent = "⏸";
   if (stepIndex >= steps.length) showStep(0);
-  while (playing && stepIndex < steps.length) await animateStep(stepIndex + 1);
+  while (playing && stepIndex < steps.length) await animateBetween(stepIndex, stepIndex + 1);
   stopPlayback();
 }
 
@@ -377,17 +393,12 @@ playButton.addEventListener("click", () => {
 
 stepPrev.addEventListener("click", () => {
   stopPlayback();
-  showStep(stepIndex - 1);
+  void goTo(stepIndex - 1);
 });
 
 stepNext.addEventListener("click", () => {
   stopPlayback();
-  showStep(stepIndex + 1);
-});
-
-stepRange.addEventListener("input", () => {
-  stopPlayback();
-  showStep(Number(stepRange.value));
+  void goTo(stepIndex + 1);
 });
 
 function onCornersMoved(): void {
