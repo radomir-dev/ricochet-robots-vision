@@ -516,8 +516,13 @@ async function addImage(blob: Blob): Promise<void> {
 }
 
 function firstImage(fileList: FileList | null): Blob | null {
-  for (const file of Array.from(fileList ?? [])) if (file.type.startsWith("image/")) return file;
-  return null;
+  const files = Array.from(fileList ?? []);
+  return (
+    files.find((file) => file.type.startsWith("image/")) ??
+    files.find((file) => /\.(jpe?g|png|heic|heif|webp)$/i.test(file.name)) ??
+    files[0] ??
+    null
+  );
 }
 
 let cameraStream: MediaStream | null = null;

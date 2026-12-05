@@ -66,6 +66,7 @@ function uploadName(blob: Blob): string {
 photoInput.addEventListener("change", () => {
   const picked = photoInput.files?.[0];
   if (!picked) return;
+  scanStatus.textContent = "Opening photo…";
   const url = URL.createObjectURL(picked);
   const image = new Image();
   image.onload = async () => {
