@@ -3,3 +3,4 @@ dist/
 .slim/
 .slim-*/
 *.local
+samples/custom/

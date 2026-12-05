@@ -16,6 +16,10 @@
         </div>
         <div class="nav">
           <span id="save-status" class="hint"></span>
+          <button id="pick-file" type="button" title="Upload a photo">Upload</button>
+          <button id="pick-link" type="button" title="Load a photo from a link">Link</button>
+          <button id="pick-camera" type="button" title="Take a photo">Camera</button>
+          <input id="file-input" type="file" accept="image/*" hidden />
           <label class="toggle"><input id="show-photo" type="checkbox" checked /> Show photo</label>
           <label class="toggle"><input id="remove" type="checkbox" /> Remove</label>
           <label class="toggle"><input id="targets" type="checkbox" /> Targets</label>
@@ -44,6 +48,13 @@
         </div>
       </section>
     </main>
+    <dialog id="camera" class="camera">
+      <video id="camera-video" playsinline muted></video>
+      <div class="camera-actions">
+        <button id="camera-shot" type="button">Take</button>
+        <button id="camera-cancel" type="button">Cancel</button>
+      </div>
+    </dialog>
     <script type="module" src="/src/review.ts"></script>
   </body>
 </html>

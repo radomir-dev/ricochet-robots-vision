@@ -48,6 +48,14 @@ const targetsInput = required<HTMLInputElement>("#targets");
 const solverAnchor = required<HTMLAnchorElement>("#solver-link");
 const solutionLabel = required<HTMLSpanElement>("#solution");
 const targetSelect = required<HTMLSelectElement>("#target");
+const fileInput = required<HTMLInputElement>("#file-input");
+const pickFileButton = required<HTMLButtonElement>("#pick-file");
+const pickLinkButton = required<HTMLButtonElement>("#pick-link");
+const pickCameraButton = required<HTMLButtonElement>("#pick-camera");
+const cameraDialog = required<HTMLDialogElement>("#camera");
+const cameraVideo = required<HTMLVideoElement>("#camera-video");
+const cameraShot = required<HTMLButtonElement>("#camera-shot");
+const cameraCancel = required<HTMLButtonElement>("#camera-cancel");
 
 const robotPicker = new RobotPicker(flatCanvas, () => {
   unverify();
@@ -80,6 +88,108 @@ async function boot(): Promise<void> {
   notes = await fetch("/api/notes").then((response) => response.json() as Promise<Record<string, Note>>);
   if (notes[samples[current].file]) show(current);
 }
+
+function uploadedName(blob: Blob): string {
+  const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
+  const type = blob.type.includes("png") ? "png" : "jpg";
+  return `upload-${stamp}-${Math.random().toString(36).slice(2, 6)}.${type}`;
+}
+
+async function addImage(blob: Blob): Promise<void> {
+  if (!blob.size) {
+    saveStatus.textContent = "Empty image";
+    return;
+  }
+  const file = uploadedName(blob);
+  saveStatus.textContent = "Uploading…";
+  try {
+    const response = await fetch(`/api/upload?name=${encodeURIComponent(file)}`, { method: "POST", body: blob });
+    if (!response.ok) throw new Error(await response.text());
+  } catch (error) {
+    saveStatus.textContent = "Upload failed";
+    console.error(error);
+    return;
+  }
+  samples = [{ file, created: new Date().toISOString() }, ...samples];
+  imageCache.clear();
+  show(0);
+}
+
+function firstImage(fileList: FileList | null): Blob | null {
+  for (const file of Array.from(fileList ?? [])) if (file.type.startsWith("image/")) return file;
+  return null;
+}
+
+pickFileButton.addEventListener("click", () => fileInput.click());
+
+fileInput.addEventListener("change", () => {
+  const blob = firstImage(fileInput.files);
+  fileInput.value = "";
+  if (blob) void addImage(blob);
+});
+
+pickLinkButton.addEventListener("click", () => {
+  const url = window.prompt("Image URL");
+  if (!url) return;
+  saveStatus.textContent = "Fetching…";
+  void fetch(url)
+    .then((response) => {
+      if (!response.ok) throw new Error(response.statusText);
+      return response.blob();
+    })
+    .then((blob) => addImage(blob))
+    .catch((error: Error) => {
+      saveStatus.textContent = "Link failed";
+      console.error(error);
+    });
+});
+
+document.addEventListener("paste", (event) => {
+  const blob = firstImage(event.clipboardData?.files ?? null);
+  if (!blob) return;
+  event.preventDefault();
+  void addImage(blob);
+});
+
+let cameraStream: MediaStream | null = null;
+
+function stopCamera(): void {
+  for (const track of cameraStream?.getTracks() ?? []) track.stop();
+  cameraStream = null;
+  cameraVideo.srcObject = null;
+  if (cameraDialog.open) cameraDialog.close();
+}
+
+pickCameraButton.addEventListener("click", () => {
+  void navigator.mediaDevices
+    .getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 4000 } } })
+    .then(async (stream) => {
+      cameraStream = stream;
+      cameraVideo.srcObject = stream;
+      await cameraVideo.play();
+      cameraDialog.showModal();
+    })
+    .catch((error: Error) => {
+      saveStatus.textContent = "No camera";
+      console.error(error);
+    });
+});
+
+cameraCancel.addEventListener("click", () => stopCamera());
+
+cameraShot.addEventListener("click", () => {
+  const width = cameraVideo.videoWidth;
+  const height = cameraVideo.videoHeight;
+  if (!width || !height) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d")?.drawImage(cameraVideo, 0, 0, width, height);
+  canvas.toBlob((blob) => {
+    if (blob) void addImage(blob);
+  }, "image/jpeg", 0.92);
+  stopCamera();
+});
 
 function loadImage(file: string): Promise<HTMLImageElement> {
   const cached = imageCache.get(file);

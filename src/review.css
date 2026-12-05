@@ -34,6 +34,31 @@ main.review {
   gap: 10px;
 }
 
+.camera {
+  border: 0;
+  padding: 0;
+  background: #0b1017;
+  color: #e2e8f0;
+}
+
+.camera::backdrop {
+  background: rgba(3, 7, 18, 0.8);
+}
+
+.camera video {
+  display: block;
+  max-width: min(90vw, 900px);
+  max-height: 78vh;
+  background: #000;
+}
+
+.camera-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  padding: 10px;
+}
+
 .counter {
   color: var(--muted);
   font-variant-numeric: tabular-nums;

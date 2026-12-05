@@ -1,9 +1,11 @@
 import { createReadStream } from "node:fs";
-import { readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Plugin } from "vite";
 
 const SAMPLE_DIR = "samples/board-games";
+const CUSTOM_DIR = "samples/custom";
+const MAX_UPLOAD = 25_000_000;
 const NOTES_FILE = "review-notes.json";
 const MAX_BODY = 1_000_000;
 
@@ -54,6 +56,7 @@ async function handle(req: import("node:http").IncomingMessage, res: import("nod
   if (url === "/api/notes" && req.method === "GET") return sendJson(res, await readNotes(root));
   if (url === "/api/notes" && req.method === "POST") return saveNote(req, res, root);
   if (url.startsWith("/api/image/") && req.method === "GET") return sendImage(url, res, root);
+  if (url.startsWith("/api/upload") && req.method === "POST") return receiveImage(req, res, root);
 
   res.statusCode = 404;
   res.end("Not found");
@@ -62,23 +65,57 @@ async function handle(req: import("node:http").IncomingMessage, res: import("nod
 async function sendSamples(res: import("node:http").ServerResponse, root: string): Promise<void> {
   const dir = path.join(root, SAMPLE_DIR);
   const existing = new Set((await readdir(dir)).filter(isImageName));
+  const uploaded = await listUploads(root);
+  let curated: Array<{ file: string; created?: string; permalink?: string }>;
   try {
     const entries = JSON.parse(await readFile(path.join(dir, "manifest.json"), "utf8")) as Array<{ file: string; created?: string; permalink?: string }>;
-    sendJson(res, entries.filter(({ file }) => existing.has(file)).map(({ file, created, permalink }) => ({ file, created, permalink })));
+    curated = entries.filter(({ file }) => existing.has(file)).map(({ file, created, permalink }) => ({ file, created, permalink }));
   } catch {
-    sendJson(res, [...existing].sort().map((file) => ({ file })));
+    curated = [...existing].sort().map((file) => ({ file }));
   }
+  sendJson(res, [...uploaded, ...curated]);
+}
+
+async function listUploads(root: string): Promise<Array<{ file: string; created: string }>> {
+  try {
+    const files = (await readdir(path.join(root, CUSTOM_DIR))).filter(isImageName);
+    const stamped = await Promise.all(
+      files.map(async (file) => ({ file, created: (await stat(path.join(root, CUSTOM_DIR, file))).mtime.toISOString() })),
+    );
+    return stamped.sort((a, b) => b.created.localeCompare(a.created));
+  } catch {
+    return [];
+  }
+}
+
+async function receiveImage(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse, root: string): Promise<void> {
+  const name = new URL(req.url ?? "", "http://localhost").searchParams.get("name") ?? "";
+  if (!isImageName(name)) return finish(res, 400, "Bad name");
+
+  const body = await readBinary(req, MAX_UPLOAD).catch((error: Error) => error);
+  if (body instanceof Error) return finish(res, 413, body.message);
+  if (body.length === 0) return finish(res, 400, "Empty body");
+
+  const dir = path.join(root, CUSTOM_DIR);
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, name), body);
+  sendJson(res, { file: name });
 }
 
 async function sendImage(url: string, res: import("node:http").ServerResponse, root: string): Promise<void> {
   const name = decodeURIComponent(url.slice("/api/image/".length));
   if (!isImageName(name)) return finish(res, 400, "Bad name");
 
-  const file = path.join(root, SAMPLE_DIR, name);
+  let file = path.join(root, SAMPLE_DIR, name);
   try {
     await stat(file);
   } catch {
-    return finish(res, 404, "Missing image");
+    file = path.join(root, CUSTOM_DIR, name);
+    try {
+      await stat(file);
+    } catch {
+      return finish(res, 404, "Missing image");
+    }
   }
   res.setHeader("Content-Type", name.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg");
   res.setHeader("Cache-Control", "no-store");
@@ -167,6 +204,24 @@ function readBody(req: import("node:http").IncomingMessage): Promise<string> {
       }
     });
     req.on("end", () => resolve(body));
+    req.on("error", reject);
+  });
+}
+
+function readBinary(req: import("node:http").IncomingMessage, limit: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error("Body too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
 }
