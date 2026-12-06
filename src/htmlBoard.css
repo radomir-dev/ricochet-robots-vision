@@ -322,6 +322,12 @@
   opacity: 0.55;
 }
 
+.hb-hand {
+  opacity: 0;
+  transition: opacity 160ms ease;
+  filter: drop-shadow(0 0 0.06px rgb(15 23 42 / 90%));
+}
+
 .hb-attention-head {
   filter: drop-shadow(0 0 0.35px rgb(255 255 255 / 85%));
 }

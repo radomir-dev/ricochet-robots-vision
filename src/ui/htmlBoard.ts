@@ -3,7 +3,8 @@ import type { CenterSymbol } from "../cv/centerSymbol";
 import type { Quarter } from "../cv/quarters";
 import { quadrantSlot } from "../cv/quarters";
 import { ROBOT_COLORS_CSS } from "./boardPreview";
-import { arc } from "./attention";
+import { arc, cellCentre } from "./attention";
+import { HandCue } from "./handCue";
 import type { RobotSurface } from "./solutionPlayer";
 import { symbolDataUrl } from "./symbols";
 import { tokenTiltFor } from "./robotTilt";
@@ -31,6 +32,11 @@ const RIM = 4;
 const TRAVEL = 420;
 const FADE = 160;
 const SVG_NS = "http://www.w3.org/2000/svg";
+const CUE_COLOUR = "#38bdf8";
+
+function cueMode(): "particle" | "hand" {
+  return new URLSearchParams(window.location.search).get("cue") === "particle" ? "particle" : "hand";
+}
 
 function reduceMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -89,6 +95,7 @@ export class HtmlBoard implements RobotSurface {
     null;
   private centreDown = false;
   private attentionLayer: SVGSVGElement | null = null;
+  private hand: HandCue | null = null;
   private attentionRun = 0;
   private readonly layers = {
     photo: "hb-photo",
@@ -202,14 +209,15 @@ export class HtmlBoard implements RobotSurface {
    * A dot flies from the robot that just moved to the one about to move, leaving a
    * trail that fades after it lands, so the eye is already on the right piece.
    */
-  attention(from: Cell | null, to: Cell, colour: RobotColor): Promise<void> {
+  attention(from: Cell | null, to: Cell): Promise<void> {
     const layer = this.attentionLayer;
     if (!layer || reduceMotion()) return Promise.resolve();
+    if (cueMode() === "hand") return this.handCue(from, to);
     const run = ++this.attentionRun;
     for (const running of layer.getAnimations({ subtree: true })) running.cancel();
     const { points } = arc(from, to);
     const head = points[0];
-    const paint = ROBOT_COLORS_CSS[colour];
+    const paint = CUE_COLOUR;
 
     const trail = document.createElementNS(SVG_NS, "path");
     trail.setAttribute("d", points.map((point, i) => `${i ? "L" : "M"}${point.x} ${point.y}`).join(" "));
@@ -243,6 +251,23 @@ export class HtmlBoard implements RobotSurface {
     );
   }
 
+  /** The hand flies to the piece, closes on it and stays for the move. */
+  private handCue(from: Cell | null, to: Cell): Promise<void> {
+    const hand = this.hand;
+    if (!hand) return Promise.resolve();
+    hand.show();
+    const start = from ? cellCentre(from) : cellCentre({ x: SIZE / 2 - 0.5, y: SIZE / 2 - 0.5 });
+    return hand.travel(start, cellCentre(to)).then(() => hand.grip());
+  }
+
+  /** Puts the hand away when playback stops or the board jumps. */
+  endCue(): void {
+    this.attentionRun++;
+    this.attentionLayer?.replaceChildren();
+    if (this.hand) this.attentionLayer?.append(this.hand.element);
+    this.hand?.hide();
+  }
+
   /** The trail fades out as a whole, so the layer itself stays fully opaque. */
   private fadeAttention(layer: SVGSVGElement, parts: SVGElement[], run: number): Promise<void> {
     const fades = parts.map((part) =>
@@ -255,8 +280,21 @@ export class HtmlBoard implements RobotSurface {
 
   setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void {
     this.moving = moving;
+    this.moveHand(moving);
     if (this.drag) return;
     this.renderRobots();
+  }
+
+  private moveHand(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void {
+    const hand = this.hand;
+    if (!hand) return;
+    if (moving) {
+      const at = cellCentre(moving.from);
+      const end = cellCentre(moving.to);
+      hand.place({ x: at.x + (end.x - at.x) * moving.t, y: at.y + (end.y - at.y) * moving.t });
+      return;
+    }
+    if (hand.isGripping) hand.release();
   }
 
   cellFromClient(clientX: number, clientY: number): Cell | null {
@@ -352,6 +390,10 @@ export class HtmlBoard implements RobotSurface {
     attention.setAttribute("preserveAspectRatio", "none");
     field.append(attention);
     this.attentionLayer = attention;
+    this.hand = new HandCue(document.createElementNS(SVG_NS, "g"));
+    this.hand.element.style.color = CUE_COLOUR;
+    this.hand.hide();
+    attention.append(this.hand.element);
     const coords = document.createElement("div");
     coords.className = `hb-layer ${this.layers.coords}`;
     coords.dataset.layer = this.layers.coords;

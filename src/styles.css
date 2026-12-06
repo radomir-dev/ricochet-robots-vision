@@ -397,3 +397,47 @@ button.primary,
     grid-template-columns: 1fr;
   }
 }
+
+.symbol-popup {
+  position: fixed;
+  z-index: 20;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #111a24;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 45%);
+}
+
+.symbol-popup-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.symbol-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 34px);
+  gap: 6px;
+}
+
+.symbol-option {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0b1017;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.symbol-option:hover {
+  border-color: #5a6b7d;
+}
+
+.symbol-option[data-shape="vortex"] {
+  grid-column: span 4;
+  width: auto;
+}

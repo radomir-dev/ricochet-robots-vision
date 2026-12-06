@@ -18,7 +18,8 @@ export interface RobotSurface {
   setRobotsOnly(robots: Board["robots"], syncPlacks?: boolean): void;
   setPlacks(placks: Board["robots"]): void;
   setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void;
-  attention(from: Cell | null, to: Cell, colour: RobotColor): Promise<void>;
+  attention(from: Cell | null, to: Cell): Promise<void>;
+  endCue(): void;
 }
 
 const ROBOT_ORDER: RobotColor[] = ["black", "red", "green", "yellow", "blue"];
@@ -150,6 +151,7 @@ export class SolutionPlayer {
   private render(index: number): void {
     this.commit(index);
     this.surface.setMoving(null);
+    this.surface.endCue();
     this.surface.setRobotsOnly(this.positions(this.index), false);
   }
 
@@ -192,7 +194,7 @@ export class SolutionPlayer {
       // The cue lands on the piece where it stands now, not where its move ends.
       const target = before[colour] ?? after[colour];
       this.lastColour = colour;
-      if (target && !(await this.cue(from, target, colour, token))) return;
+      if (target && !(await this.cue(from, target, token))) return;
     }
     const start = before[colour];
     const reported = Array.isArray(step.path) ? step.path.filter((cell) => cell && typeof cell.x === "number") : [];
@@ -226,8 +228,8 @@ export class SolutionPlayer {
     });
   }
 
-  private async cue(from: Cell | null, to: Cell, colour: RobotColor, token: number): Promise<boolean> {
-    await this.surface.attention(from, to, colour);
+  private async cue(from: Cell | null, to: Cell, token: number): Promise<boolean> {
+    await this.surface.attention(from, to);
     return token === this.token;
   }
 

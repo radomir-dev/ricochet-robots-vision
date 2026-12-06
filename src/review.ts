@@ -1,11 +1,12 @@
 import "./styles.css";
 import "./review.css";
-import { isCellTaken, type Board, type Cell, type RobotColor, type TargetColor } from "./solver/boardState";
+import { isCellTaken, type Board, type Cell, type RobotColor } from "./solver/boardState";
 import type { CenterSymbol } from "./cv/centerSymbol";
 import type { Point } from "./cv/homography";
 import type { Quarter } from "./cv/quarters";
 import { locateTarget, type BoardTarget } from "./cv/shareLink";
 import type { TargetShape } from "./cv/quarterTargets";
+import { openSymbolPicker, type SymbolChoice } from "./ui/symbolPicker";
 import { ROBOT_COLORS_CSS, robotCount } from "./ui/boardPreview";
 import { useCheckbox, useLocalStorage } from "./ui/userPrefs";
 import { CornerPicker } from "./ui/cornerPicker";
@@ -18,7 +19,7 @@ interface Sample {
   created?: string;
 }
 
-type CenterOverride = { colour: TargetColor | "any"; shape: TargetShape | "vortex" };
+type CenterOverride = SymbolChoice;
 
 interface Note {
   note: string;
@@ -87,8 +88,6 @@ const recoverBar = required<HTMLDivElement>("#recover");
 const recoverText = required<HTMLSpanElement>("#recover-text");
 const recoverSkip = required<HTMLButtonElement>("#recover-skip");
 const recoverReload = required<HTMLButtonElement>("#recover-reload");
-const symbolPopup = required<HTMLDivElement>("#symbol-popup");
-const symbolGrid = required<HTMLDivElement>("#symbol-grid");
 const resetRobots = required<HTMLButtonElement>("#reset-robots");
 const robotTray = required<HTMLDivElement>("#robot-tray");
 const prevState = required<HTMLSpanElement>("#prev-state");
@@ -103,7 +102,7 @@ const htmlBoard = new HtmlBoard(
     player.stop();
     htmlBoard.setRobotsOnly(robots);
   },
-  () => openSymbolPopup(),
+  () => openSymbolPicker(htmlBoardRoot, chooseSymbol),
 );
 
 const player = new SolutionPlayer(
@@ -119,7 +118,8 @@ const player = new SolutionPlayer(
     setMoving: (moving) => {
       htmlBoard.setMoving(moving);
     },
-    attention: (from, to, colour) => htmlBoard.attention(from, to, colour),
+    attention: (from, to) => htmlBoard.attention(from, to),
+    endCue: () => htmlBoard.endCue(),
   },
   () => robots,
 );
@@ -551,14 +551,6 @@ window.addEventListener("error", (event) => {
 
 let centerOverride: CenterOverride | null = null;
 
-const SYMBOL_GLYPH: Record<TargetShape | "vortex", string> = {
-  circle: "●",
-  triangle: "▲",
-  square: "■",
-  hex: "⬢",
-  vortex: "◉",
-};
-
 const SYMBOL_SHAPE: Record<TargetShape | "vortex", CenterSymbol["shape"]> = {
   circle: "moon",
   triangle: "triangle",
@@ -574,13 +566,6 @@ const SHAPE_NAME: Record<CenterSymbol["shape"], TargetShape | "vortex"> = {
   star: "hex",
   vortex: "vortex",
 };
-
-const SYMBOL_COLOURS: Array<{ key: TargetColor; css: string }> = [
-  { key: "red", css: "#ef4444" },
-  { key: "yellow", css: "#eab308" },
-  { key: "green", css: "#22c55e" },
-  { key: "blue", css: "#3b82f6" },
-];
 
 function targetFor(source: Scan, override: CenterOverride | null): BoardTarget | undefined {
   if (!override) return source.targets[source.chosen] ?? source.targets[0];
@@ -598,53 +583,12 @@ function overrideSymbol(base: CenterSymbol | null): CenterSymbol | null {
   };
 }
 
-function openSymbolPopup(): void {
-  const rect = htmlBoardRoot.getBoundingClientRect();
-  symbolPopup.style.left = `${Math.round(rect.left + rect.width / 2 - 90)}px`;
-  symbolPopup.style.top = `${Math.round(rect.top + rect.height / 2 - 90)}px`;
-  symbolPopup.hidden = false;
-}
-
-function chooseSymbol(next: CenterOverride): void {
+function chooseSymbol(next: SymbolChoice): void {
   centerOverride = next;
-  symbolPopup.hidden = true;
   unverify();
   void paint();
   scheduleSave();
 }
-
-function buildSymbolGrid(): void {
-  for (const colour of SYMBOL_COLOURS) {
-    for (const shape of ["circle", "triangle", "square", "hex"] as TargetShape[]) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "symbol-option";
-      button.dataset.colour = colour.key;
-      button.dataset.shape = shape;
-      button.textContent = SYMBOL_GLYPH[shape];
-      button.style.color = colour.css;
-      button.addEventListener("click", () => chooseSymbol({ colour: colour.key, shape }));
-      symbolGrid.append(button);
-    }
-  }
-  const vortex = document.createElement("button");
-  vortex.type = "button";
-  vortex.className = "symbol-option";
-  vortex.dataset.shape = "vortex";
-  vortex.textContent = `${SYMBOL_GLYPH.vortex} vortex`;
-  vortex.addEventListener("click", () => chooseSymbol({ colour: "any", shape: "vortex" }));
-  symbolGrid.append(vortex);
-}
-
-buildSymbolGrid();
-
-document.addEventListener("pointerdown", (event) => {
-  if (symbolPopup.hidden) return;
-  if (!symbolPopup.contains(event.target as Node)) symbolPopup.hidden = true;
-});
-window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") symbolPopup.hidden = true;
-});
 
 async function go(step: number): Promise<void> {
   if (dirty) await save();
