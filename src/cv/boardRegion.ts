@@ -63,8 +63,8 @@ export function regionMedian(
     for (let x = Math.max(0, x0); x < x1; x++) values.push(data[y * width + x]);
   }
   if (!values.length) return 0;
-  values.toSorted((a, b) => a - b);
-  return values[values.length >> 1];
+  const sorted = values.toSorted((a, b) => a - b);
+  return sorted[sorted.length >> 1];
 }
 
 function fullFrame(width: number, height: number): BoardRegion {
