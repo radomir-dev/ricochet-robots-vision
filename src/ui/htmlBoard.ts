@@ -188,6 +188,14 @@ export class HtmlBoard implements RobotSurface {
     this.render();
   }
 
+  pulse(colour: RobotColor): void {
+    const token = this.robotTokens.get(colour);
+    if (!token) return;
+    token.classList.remove("pulse");
+    void token.offsetWidth;
+    token.classList.add("pulse");
+  }
+
   setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void {
     this.moving = moving;
     if (this.drag) return;

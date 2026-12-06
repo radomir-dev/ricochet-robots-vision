@@ -18,6 +18,7 @@ export interface RobotSurface {
   setRobotsOnly(robots: Board["robots"], syncPlacks?: boolean): void;
   setPlacks(placks: Board["robots"]): void;
   setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void;
+  pulse(colour: RobotColor): void;
 }
 
 const ROBOT_ORDER: RobotColor[] = ["black", "red", "green", "yellow", "blue"];
@@ -51,6 +52,7 @@ export class SolutionPlayer {
   private playing = false;
   private animation = 0;
   private token = 0;
+  private lastColour: RobotColor | null = null;
 
   constructor(
     root: HTMLElement,
@@ -78,6 +80,7 @@ export class SolutionPlayer {
 
   setSolution(solution: Solution | null): void {
     this.stop();
+    this.lastColour = null;
     this.steps = solution?.steps ?? [];
     this.list.replaceChildren();
     this.steps.forEach((step, index) => {
@@ -180,6 +183,10 @@ export class SolutionPlayer {
   private animateStep(index: number, token: number): Promise<void> {
     const step = this.steps[index - 1];
     const colour = ROBOT_ORDER[step.robot];
+    if (colour !== this.lastColour) {
+      this.lastColour = colour;
+      this.surface.pulse(colour);
+    }
     const before = this.positions(index - 1);
     const after = this.positions(index);
     const start = before[colour];

@@ -115,6 +115,9 @@ const player = new SolutionPlayer(
     setMoving: (moving) => {
       htmlBoard.setMoving(moving);
     },
+    pulse: (colour) => {
+      htmlBoard.pulse(colour);
+    },
   },
   () => robots,
 );
@@ -339,7 +342,9 @@ async function paint(): Promise<void> {
   htmlBoard.setMirrors(scan.mirrors);
   syncTarget();
 
-  const labels = scan.quarters.map((q) => q.id).join(" · ");
+  const labels = scan.quarters
+    .map((q) => q.id.replace(/^([a-z])[a-z]*-/, (_match, initial: string) => initial.toUpperCase()))
+    .join("·");
   const symbolLabel = !symbol
     ? "none"
     : `${
