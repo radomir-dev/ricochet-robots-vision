@@ -77,6 +77,28 @@ function paintGloss(ctx: CanvasRenderingContext2D): void {
   ctx.fillRect(0, 0, SIZE, SIZE);
 }
 
+/** Fades the art out at the rim so it reads as printed on the tile instead of pasted on it. */
+function feather(ctx: CanvasRenderingContext2D, square: boolean): void {
+  const mask = document.createElement("canvas");
+  mask.width = SIZE;
+  mask.height = SIZE;
+  const maskCtx = mask.getContext("2d");
+  if (!maskCtx) return;
+  const inset = SIZE * 0.035;
+  const centre = SIZE / 2;
+  maskCtx.fillStyle = "#fff";
+  maskCtx.beginPath();
+  if (square) maskCtx.roundRect(inset, inset, SIZE - 2 * inset, SIZE - 2 * inset, SIZE * 0.06);
+  else maskCtx.arc(centre, centre, centre - inset, 0, Math.PI * 2);
+  maskCtx.fill();
+
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.filter = `blur(${Math.round(SIZE * 0.014)}px)`;
+  ctx.drawImage(mask, 0, 0);
+  ctx.restore();
+}
+
 function paint(rotation: number, square: boolean): string {
   const canvas = document.createElement("canvas");
   canvas.width = SIZE;
@@ -109,6 +131,7 @@ function paint(rotation: number, square: boolean): string {
   }
   paintHole(ctx, centre);
   paintGloss(ctx);
+  feather(ctx, square);
   ctx.restore();
   return canvas.toDataURL("image/png");
 }
