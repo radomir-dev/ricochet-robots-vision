@@ -5,6 +5,7 @@ import { quadrantSlot } from "../cv/quarters";
 import { ROBOT_COLORS_CSS } from "./boardPreview";
 import { arc, cellCentre } from "./attention";
 import { HandCue } from "./handCue";
+import { TrailCue } from "./trailCue";
 import type { RobotSurface } from "./solutionPlayer";
 import { symbolDataUrl } from "./symbols";
 import { tokenTiltFor } from "./robotTilt";
@@ -34,8 +35,9 @@ const FADE = 160;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CUE_COLOUR = "#38bdf8";
 
-function cueMode(): "particle" | "hand" {
-  return new URLSearchParams(window.location.search).get("cue") === "particle" ? "particle" : "hand";
+function cueMode(): "trail" | "particle" | "hand" {
+  const asked = new URLSearchParams(window.location.search).get("cue");
+  return asked === "particle" || asked === "hand" ? asked : "trail";
 }
 
 function reduceMotion(): boolean {
@@ -96,6 +98,7 @@ export class HtmlBoard implements RobotSurface {
   private centreDown = false;
   private attentionLayer: SVGSVGElement | null = null;
   private hand: HandCue | null = null;
+  private trail: TrailCue | null = null;
   private attentionRun = 0;
   private readonly layers = {
     photo: "hb-photo",
@@ -211,7 +214,7 @@ export class HtmlBoard implements RobotSurface {
    */
   attention(from: Cell | null, to: Cell): Promise<void> {
     const layer = this.attentionLayer;
-    if (!layer || reduceMotion()) return Promise.resolve();
+    if (!layer || reduceMotion() || cueMode() === "trail") return Promise.resolve();
     if (cueMode() === "hand") return this.handCue(from, to);
     const run = ++this.attentionRun;
     for (const running of layer.getAnimations({ subtree: true })) running.cancel();
@@ -264,6 +267,7 @@ export class HtmlBoard implements RobotSurface {
   endCue(): void {
     this.attentionRun++;
     this.attentionLayer?.replaceChildren();
+    this.trail = this.attentionLayer ? new TrailCue(this.attentionLayer) : null;
     if (this.hand) this.attentionLayer?.append(this.hand.element);
     this.hand?.hide();
   }
@@ -286,15 +290,16 @@ export class HtmlBoard implements RobotSurface {
   }
 
   private moveHand(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void {
-    const hand = this.hand;
-    if (!hand) return;
     if (moving?.from && moving.to) {
       const at = cellCentre(moving.from);
       const end = cellCentre(moving.to);
-      hand.place({ x: at.x + (end.x - at.x) * moving.t, y: at.y + (end.y - at.y) * moving.t });
+      const point = { x: at.x + (end.x - at.x) * moving.t, y: at.y + (end.y - at.y) * moving.t };
+      this.hand?.place(point);
+      this.trail?.follow(point, ROBOT_COLORS_CSS[moving.colour]);
       return;
     }
-    if (hand.isGripping) hand.release();
+    if (this.hand?.isGripping) this.hand.release();
+    this.trail?.end();
   }
 
   cellFromClient(clientX: number, clientY: number): Cell | null {
@@ -390,6 +395,7 @@ export class HtmlBoard implements RobotSurface {
     attention.setAttribute("preserveAspectRatio", "none");
     field.append(attention);
     this.attentionLayer = attention;
+    this.trail = new TrailCue(attention);
     this.hand = new HandCue(document.createElementNS(SVG_NS, "g"));
     this.hand.element.style.color = CUE_COLOUR;
     this.hand.hide();

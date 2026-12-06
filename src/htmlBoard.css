@@ -322,6 +322,14 @@
   opacity: 0.55;
 }
 
+.hb-trail {
+  fill: none;
+  stroke-width: 0.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
 .hb-hand {
   opacity: 0;
   transition: opacity 160ms ease;
