@@ -5,11 +5,19 @@ import { quadrantSlot } from "../cv/quarters";
 import { ROBOT_COLORS_CSS } from "./boardPreview";
 import type { RobotSurface } from "./solutionPlayer";
 import { symbolDataUrl } from "./symbols";
+import { tokenTiltFor } from "./robotTilt";
 import { robotPlateDataUrl } from "./robotPlate";
 import { robotTokenDataUrl } from "./robotToken";
 import { horizontalJoints, keepsCentreAccent, verticalJoints, wallExtent } from "./wallGeometry";
 
 type Robots = Board["robots"];
+
+const TARGET_SCALE = 0.7;
+const ROUNDER_TARGETS = new Set(["circle", "moon", "square", "planet"]);
+
+function targetScale(shape: string | undefined): number {
+  return ROUNDER_TARGETS.has(shape ?? "") ? 0.82 : TARGET_SCALE;
+}
 
 const WALL_PLATE = "#5b6169";
 
@@ -112,14 +120,19 @@ export class HtmlBoard implements RobotSurface {
     this.render();
   }
 
-  setRobotsOnly(robots: Robots): void {
+  setRobotsOnly(robots: Robots, syncPlacks = true): void {
     this.robots = { ...robots };
-    this.placks = { ...robots };
+    if (syncPlacks) this.placks = { ...robots };
     this.assignParking();
     // A rebuild mid-drag replaces the captured element and freezes the token.
     if (this.drag) return;
-    this.renderPlacks();
+    if (syncPlacks) this.renderPlacks();
     this.renderRobots();
+  }
+
+  setPlacks(placks: Robots): void {
+    this.placks = { ...placks };
+    this.renderPlacks();
   }
 
   getRobots(): Robots {
@@ -427,7 +440,12 @@ export class HtmlBoard implements RobotSurface {
     if (this.symbol) {
       const img = document.createElement("img");
       img.className = "hb-centre-symbol";
-      img.src = symbolDataUrl(this.symbol.shape, ROBOT_COLORS_CSS[this.symbol.color as RobotColor] ?? "#e2e8f0", 0);
+      img.src = symbolDataUrl(
+        this.symbol.shape,
+        ROBOT_COLORS_CSS[this.symbol.color as RobotColor] ?? "#e2e8f0",
+        0,
+        false,
+      );
       img.alt = "";
       block.append(img);
     }
@@ -448,7 +466,7 @@ export class HtmlBoard implements RobotSurface {
       img.alt = "";
       img.style.left = `${rect.left + rect.width / 2}%`;
       img.style.top = `${rect.top + rect.height / 2}%`;
-      img.style.width = `${Math.min(rect.width, rect.height) * 0.7}%`;
+      img.style.width = `${Math.min(rect.width, rect.height) * targetScale(mark.shape)}%`;
       layer.append(img);
     }
   }
@@ -571,6 +589,7 @@ export class HtmlBoard implements RobotSurface {
     token.draggable = false;
     token.alt = "";
     token.src = placed ? robotTokenDataUrl(fill) : robotPlateDataUrl(fill);
+    token.style.setProperty("--tilt", `${tokenTiltFor(colour)}deg`);
   }
 
   private positionRobot(token: HTMLElement, colour: RobotColor, fallback: Cell, scale = ROBOT_SCALE): void {

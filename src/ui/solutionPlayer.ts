@@ -15,7 +15,8 @@ export interface Solution {
 }
 
 export interface RobotSurface {
-  setRobotsOnly(robots: Board["robots"]): void;
+  setRobotsOnly(robots: Board["robots"], syncPlacks?: boolean): void;
+  setPlacks(placks: Board["robots"]): void;
   setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void;
 }
 
@@ -101,6 +102,7 @@ export class SolutionPlayer {
       this.list.append(item);
     });
     this.render(0);
+    this.surface.setPlacks(this.positions(0));
   }
 
   private bind(): void {
@@ -144,7 +146,7 @@ export class SolutionPlayer {
   private render(index: number): void {
     this.commit(index);
     this.surface.setMoving(null);
-    this.surface.setRobotsOnly(this.positions(this.index));
+    this.surface.setRobotsOnly(this.positions(this.index), false);
   }
 
   private cancel(): void {
@@ -152,7 +154,7 @@ export class SolutionPlayer {
     if (this.animation) cancelAnimationFrame(this.animation);
     this.animation = 0;
     this.surface.setMoving(null);
-    this.surface.setRobotsOnly(this.positions(this.index));
+    this.surface.setRobotsOnly(this.positions(this.index), false);
   }
 
   stop(): void {
@@ -168,7 +170,7 @@ export class SolutionPlayer {
     const from = this.index;
     if (!animate || Math.abs(to - from) !== 1) {
       this.commit(to);
-      this.surface.setRobotsOnly(this.positions(to));
+      this.surface.setRobotsOnly(this.positions(to), false);
       return;
     }
     await this.animateStep(Math.max(to, from), this.token);
@@ -185,7 +187,7 @@ export class SolutionPlayer {
     const path = reported.length > 1 ? reported : start && after[colour] ? [start, after[colour] as Cell] : null;
 
     if (!start || !path) {
-      this.surface.setRobotsOnly(after);
+      this.surface.setRobotsOnly(after, false);
       return Promise.resolve();
     }
 
@@ -198,14 +200,14 @@ export class SolutionPlayer {
         const progress = Math.min(1, (now - started) / duration);
         const position = progress * segments;
         const segment = Math.min(segments - 1, Math.floor(position));
-        this.surface.setRobotsOnly(before);
+        this.surface.setRobotsOnly(before, false);
         this.surface.setMoving({ colour, from: path[segment], to: path[segment + 1], t: position - segment });
         if (progress < 1) {
           this.animation = requestAnimationFrame(frame);
           return;
         }
         this.surface.setMoving(null);
-        this.surface.setRobotsOnly(after);
+        this.surface.setRobotsOnly(after, false);
         done();
       };
       this.animation = requestAnimationFrame(frame);

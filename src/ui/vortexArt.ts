@@ -42,7 +42,7 @@ const CORE = [
 
 const RINGS = 48;
 const SIZE = 512;
-const cache = new Map<number, string>();
+const cache = new Map<string, string>();
 
 function ringGradient(ctx: CanvasRenderingContext2D, centre: number, palette: string[], turn: number): CanvasGradient {
   const gradient = ctx.createConicGradient(-Math.PI / 2 + (turn * Math.PI) / 180, centre, centre);
@@ -77,7 +77,7 @@ function paintGloss(ctx: CanvasRenderingContext2D): void {
   ctx.fillRect(0, 0, SIZE, SIZE);
 }
 
-function paint(rotation: number): string {
+function paint(rotation: number, square: boolean): string {
   const canvas = document.createElement("canvas");
   canvas.width = SIZE;
   canvas.height = SIZE;
@@ -87,7 +87,13 @@ function paint(rotation: number): string {
 
   ctx.save();
   ctx.beginPath();
-  ctx.arc(centre, centre, centre, 0, Math.PI * 2);
+  if (square) {
+    const inset = SIZE * 0.015;
+    const radius = SIZE * 0.035;
+    ctx.roundRect(inset, inset, SIZE - 2 * inset, SIZE - 2 * inset, radius);
+  } else {
+    ctx.arc(centre, centre, centre, 0, Math.PI * 2);
+  }
   ctx.clip();
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, SIZE, SIZE);
@@ -101,18 +107,17 @@ function paint(rotation: number): string {
     ctx.fillStyle = ringGradient(ctx, centre, palette, turn);
     ctx.fill();
   }
-  ctx.restore();
-
   paintHole(ctx, centre);
   paintGloss(ctx);
+  ctx.restore();
   return canvas.toDataURL("image/png");
 }
 
-export function vortexDataUrl(rotation = 0): string {
-  const key = ((rotation % 360) + 360) % 360;
+export function vortexDataUrl(rotation = 0, square = false): string {
+  const key = `${((rotation % 360) + 360) % 360}:${square ? "square" : "round"}`;
   const existing = cache.get(key);
   if (existing) return existing;
-  const url = paint(key);
+  const url = paint(((rotation % 360) + 360) % 360, square);
   cache.set(key, url);
   return url;
 }
