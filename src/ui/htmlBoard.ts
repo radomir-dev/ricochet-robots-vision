@@ -64,7 +64,7 @@ export class HtmlBoard implements RobotSurface {
   private parked = {} as Record<RobotColor, Cell>;
   private width = 1;
   private height = 1;
-  private drag: { colour: RobotColor; from: Cell; moved: boolean } | null = null;
+  private drag: { colour: RobotColor; from: Cell; moved: boolean; token: HTMLElement } | null = null;
   private readonly layers = {
     photo: "hb-photo",
     cells: "hb-cells",
@@ -501,9 +501,12 @@ export class HtmlBoard implements RobotSurface {
     const placed = this.robots[colour];
     if (!placed) return;
     this.onPickUp?.();
-    this.drag = { colour, from: placed, moved: false };
-    token.setPointerCapture?.(event.pointerId);
-    this.renderRobots();
+    this.drag = { colour, from: placed, moved: false, token };
+    try {
+      token.setPointerCapture(event.pointerId);
+    } catch {
+      // A pointer that already ended, or a synthetic event, cannot be captured.
+    }
   }
 
   private onMove(event: PointerEvent): void {
@@ -512,7 +515,11 @@ export class HtmlBoard implements RobotSurface {
     if (!cell) return;
     this.drag.moved = true;
     this.robots[this.drag.colour] = cell;
-    this.renderRobots();
+    // Move the captured element itself; replacing it would drop the pointer.
+    const moving = this.moving;
+    this.moving = null;
+    this.positionRobot(this.drag.token, this.drag.colour, cell);
+    this.moving = moving;
   }
 
   private onUp(): void {
