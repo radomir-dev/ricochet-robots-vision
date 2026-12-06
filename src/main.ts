@@ -198,7 +198,10 @@ function paintBoard(): void {
   view.setRobots(boardImage, board, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
   view.setMirrors(scan.mirrors as never);
   view.setTargets(
-    scan.targets.map((mark) => ({ ...mark, shape: mark.label.split(" ")[1] })),
+    scan.targets.map((mark) => ({
+      ...mark,
+      shape: mark.label === "vortex" ? "vortex" : mark.label.split(" ")[1],
+    })),
     true,
   );
   view.setTarget(target?.cell ?? null, target?.colour ?? "any");
