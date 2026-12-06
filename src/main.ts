@@ -193,6 +193,7 @@ toBoardButton.addEventListener("click", async () => {
 backButton.addEventListener("click", () => {
   boardStep.hidden = true;
   photoStep.hidden = false;
+  toBoardButton.disabled = false;
   hint.textContent = "Snap the board and get the shortest route.";
 });
 
