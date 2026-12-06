@@ -7,3 +7,4 @@ samples/custom/
 coverage/
 .stryker-tmp/
 reports/
+.playwright-mcp/

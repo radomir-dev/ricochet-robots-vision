@@ -5,8 +5,15 @@
     "suspicious": "warn",
     "perf": "warn"
   },
+  "jsPlugins": ["oxlint-plugin-complexity"],
   "rules": {
-    "unicorn/prefer-add-event-listener": "off"
+    "unicorn/prefer-add-event-listener": "off",
+    "complexity/complexity": [
+      "warn",
+      {
+        "cognitive": 15
+      }
+    ]
   },
   "ignorePatterns": ["vendor/**", "dist/**", "coverage/**", "samples/**"]
 }

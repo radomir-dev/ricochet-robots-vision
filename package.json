@@ -20,7 +20,8 @@
     "test:mutation": "stryker run",
     "doctor": "node scripts/doctor.mjs",
     "dedupe": "tsx tools/dedupe.ts",
-    "robot-eval": "tsx tools/robot-eval.ts"
+    "robot-eval": "tsx tools/robot-eval.ts",
+    "prepare": "lefthook install"
   },
   "devDependencies": {
     "@stryker-mutator/core": "^10.1.1",
@@ -34,6 +35,7 @@
     "listr2": "^11.4.1",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
+    "oxlint-plugin-complexity": "^4.2.0",
     "sharp": "^0.35.6",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

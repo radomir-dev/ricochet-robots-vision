@@ -5,6 +5,8 @@ import { parseBoardWithQuarters } from "../src/cv/boardParser";
 import { rectify } from "../src/cv/rectify";
 import { boardMirrors } from "../src/cv/mirrorPath";
 import { warp, type Point } from "../src/cv/homography";
+import type { CenterSymbol } from "../src/cv/centerSymbol";
+import type { RobotColor } from "../src/solver/boardState";
 import { boardTargets, locateTarget, type BoardTarget } from "../src/cv/shareLink";
 import { solveBoard } from "./solve";
 
@@ -27,7 +29,7 @@ interface Rectangle {
 
 export async function scanImage(imagePath: string, corners?: Point[] | null): Promise<ScanResult> {
   const source = await decode(imagePath);
-  const quad = corners?.length === 4 ? corners : (detectBoardCorners(source) ?? inset(source.width, source.height));
+  const quad = chooseQuad(corners, source);
   const warped = warp(source, quad, WORK_SIZE);
   const rough = parseBoardWithQuarters(warped);
   const even = rectify(warped, rough.grid);
@@ -36,17 +38,10 @@ export async function scanImage(imagePath: string, corners?: Point[] | null): Pr
   const targets = boardTargets(parsed.quarters);
   const found = locateTarget(
     parsed.quarters,
-    parsed.centerSymbol ? (parsed.centerSymbol.color === "vortex" ? "any" : parsed.centerSymbol.color) : "any",
+    targetColour(parsed.centerSymbol),
     parsed.centerSymbol?.shape ?? "vortex",
   );
-  const chosen = Math.max(
-    0,
-    found
-      ? targets.findIndex(
-          (target) => target.label === found.label && target.cell.x === found.cell.x && target.cell.y === found.cell.y,
-        )
-      : 0,
-  );
+  const chosen = targetIndex(targets, found);
 
   const solved = (await solveBoard({
     board: parsed.board,
@@ -92,6 +87,24 @@ export interface ScanResult {
   targets: BoardTarget[];
   chosen: number;
   warped: string;
+}
+
+function targetIndex(targets: BoardTarget[], found: BoardTarget | null): number {
+  if (!found) return 0;
+  const index = targets.findIndex(
+    (target) => target.label === found.label && target.cell.x === found.cell.x && target.cell.y === found.cell.y,
+  );
+  return Math.max(0, index);
+}
+
+function targetColour(symbol: CenterSymbol | null): RobotColor | "any" {
+  if (!symbol) return "any";
+  return symbol.color === "vortex" ? "any" : symbol.color;
+}
+
+function chooseQuad(corners: Point[] | null | undefined, source: ImageData): Point[] {
+  if (corners?.length === 4) return corners;
+  return detectBoardCorners(source) ?? inset(source.width, source.height);
 }
 
 async function decode(imagePath: string): Promise<ImageData> {

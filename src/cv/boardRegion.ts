@@ -13,19 +13,41 @@ export interface BoardRegion {
 export function locateBoardRegion(gray: Float32Array, width: number, height: number): BoardRegion | null {
   const energy = gridEnergy(gray, width, height);
   if (!energy) return null;
+  return regionFromEnergy(energy, width, height);
+}
 
-  const ratio = width / height;
-  const nearSquare = ratio >= 0.78 && ratio <= 1.28;
+function regionFromEnergy(energy: Uint8Array, width: number, height: number): BoardRegion | null {
   const { threshold, darkMean, brightMean } = otsu(energy);
-
+  const nearSquare = isSquareish(width / height);
   if (nearSquare && borderEnergyRatio(energy, width, height) > 0.45) return fullFrame(width, height);
 
   const blob = largestComponent(energy, width, height, threshold);
-  if (!blob) return nearSquare ? fullFrame(width, height) : null;
+  if (!blob) return blankBoard(nearSquare, width, height);
 
-  const { x0, x1, y0, y1 } = boxBounds(blob.pixels, width);
-  const smallOnSquare = nearSquare && (x1 - x0) * (y1 - y0) < width * height * 0.55 && darkMean > brightMean * 0.4;
-  return smallOnSquare ? fullFrame(width, height) : { x0, x1, y0, y1, tight: false, mask: blob.mask };
+  const box = boxBounds(blob.pixels, width);
+  return smallOnSquare(box, nearSquare, width, height, darkMean, brightMean)
+    ? fullFrame(width, height)
+    : { ...box, tight: false, mask: blob.mask };
+}
+
+function blankBoard(nearSquare: boolean, width: number, height: number): BoardRegion | null {
+  return nearSquare ? fullFrame(width, height) : null;
+}
+
+function isSquareish(ratio: number): boolean {
+  return ratio >= 0.78 && ratio <= 1.28;
+}
+
+function smallOnSquare(
+  box: { x0: number; x1: number; y0: number; y1: number },
+  nearSquare: boolean,
+  width: number,
+  height: number,
+  darkMean: number,
+  brightMean: number,
+): boolean {
+  if (!nearSquare) return false;
+  return (box.x1 - box.x0) * (box.y1 - box.y0) < width * height * 0.55 && darkMean > brightMean * 0.4;
 }
 
 export function regionMedian(
@@ -50,23 +72,30 @@ function fullFrame(width: number, height: number): BoardRegion {
 }
 
 function gridEnergy(gray: Float32Array, width: number, height: number): Uint8Array | null {
-  const gx = new Float32Array(width * height);
-  const gy = new Float32Array(width * height);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      gx[i] = x > 0 ? Math.abs(gray[i] - gray[i - 1]) : 0;
-      gy[i] = y > 0 ? Math.abs(gray[i] - gray[i - width]) : 0;
-    }
-  }
+  const { gx, gy } = gradients(gray, width);
   const radius = Math.max(4, Math.round(Math.min(width, height) / 28));
   const mx = boxMean(gx, width, height, radius);
   const my = boxMean(gy, width, height, radius);
+  return normalise(mx, my);
+}
+
+function gradients(gray: Float32Array, width: number): { gx: Float32Array; gy: Float32Array } {
+  const gx = new Float32Array(gray.length);
+  const gy = new Float32Array(gray.length);
+  for (let i = 0; i < gray.length; i++) {
+    const x = i % width;
+    gx[i] = x > 0 ? Math.abs(gray[i] - gray[i - 1]) : 0;
+    gy[i] = i >= width ? Math.abs(gray[i] - gray[i - width]) : 0;
+  }
+  return { gx, gy };
+}
+
+function normalise(mx: Float32Array, my: Float32Array): Uint8Array | null {
+  const raw = new Float32Array(mx.length);
   let max = 0;
-  const raw = new Float32Array(width * height);
   for (let i = 0; i < raw.length; i++) {
     raw[i] = Math.sqrt(mx[i] * my[i]);
-    if (raw[i] > max) max = raw[i];
+    max = Math.max(max, raw[i]);
   }
   if (max < MIN_ENERGY) return null;
   const out = new Uint8Array(raw.length);
@@ -75,9 +104,12 @@ function gridEnergy(gray: Float32Array, width: number, height: number): Uint8Arr
 }
 
 function boxMean(src: Float32Array, width: number, height: number, radius: number): Float32Array {
-  const hor = new Float32Array(width * height);
-  const out = new Float32Array(width * height);
   const span = 2 * radius + 1;
+  return columnMeans(rowMeans(src, width, height, radius, span), width, height, radius, span);
+}
+
+function rowMeans(src: Float32Array, width: number, height: number, radius: number, span: number): Float32Array {
+  const hor = new Float32Array(src.length);
   for (let y = 0; y < height; y++) {
     const row = y * width;
     let sum = src[row] * (radius + 1);
@@ -87,12 +119,17 @@ function boxMean(src: Float32Array, width: number, height: number, radius: numbe
       sum += src[row + Math.min(width - 1, x + radius + 1)] - src[row + Math.max(0, x - radius)];
     }
   }
+  return hor;
+}
+
+function columnMeans(src: Float32Array, width: number, height: number, radius: number, span: number): Float32Array {
+  const out = new Float32Array(src.length);
   for (let x = 0; x < width; x++) {
-    let sum = hor[x] * (radius + 1);
-    for (let k = 1; k <= radius; k++) sum += hor[Math.min(height - 1, k) * width + x];
+    let sum = src[x] * (radius + 1);
+    for (let k = 1; k <= radius; k++) sum += src[Math.min(height - 1, k) * width + x];
     for (let y = 0; y < height; y++) {
       out[y * width + x] = sum / span;
-      sum += hor[Math.min(height - 1, y + radius + 1) * width + x] - hor[Math.max(0, y - radius) * width + x];
+      sum += src[Math.min(height - 1, y + radius + 1) * width + x] - src[Math.max(0, y - radius) * width + x];
     }
   }
   return out;
@@ -118,43 +155,67 @@ function largestComponent(
   height: number,
   threshold: number,
 ): { pixels: number[]; mask: Uint8Array } | null {
-  const visited = new Uint8Array(energy.length);
-  const stack: number[] = [];
-  let best: number[] = [];
-
-  for (let start = 0; start < energy.length; start++) {
-    if (visited[start] || energy[start] <= threshold) continue;
-    const pixels: number[] = [];
-    visited[start] = 1;
-    stack.push(start);
-    while (stack.length) {
-      const i = stack.pop() as number;
-      pixels.push(i);
-      const x = i % width;
-      const y = (i - x) / width;
-      if (x > 0 && !visited[i - 1] && energy[i - 1] > threshold) {
-        visited[i - 1] = 1;
-        stack.push(i - 1);
-      }
-      if (x < width - 1 && !visited[i + 1] && energy[i + 1] > threshold) {
-        visited[i + 1] = 1;
-        stack.push(i + 1);
-      }
-      if (y > 0 && !visited[i - width] && energy[i - width] > threshold) {
-        visited[i - width] = 1;
-        stack.push(i - width);
-      }
-      if (y < height - 1 && !visited[i + width] && energy[i + width] > threshold) {
-        visited[i + width] = 1;
-        stack.push(i + width);
-      }
-    }
-    if (pixels.length > best.length) best = pixels;
-  }
+  const components = componentsAbove(energy, width, height, threshold);
+  const best = components.reduce((a, b) => (b.length > a.length ? b : a), [] as number[]);
   if (best.length < width * height * MIN_BLOB_SHARE) return null;
   const mask = new Uint8Array(energy.length);
   for (const i of best) mask[i] = 1;
   return { pixels: best, mask };
+}
+
+function componentsAbove(energy: Uint8Array, width: number, height: number, threshold: number): number[][] {
+  const visited = new Uint8Array(energy.length);
+  const found: number[][] = [];
+  for (let start = 0; start < energy.length; start++) {
+    if (visited[start] === 0 && energy[start] > threshold) {
+      found.push(flood(start, energy, visited, width, height, threshold));
+    }
+  }
+  return found;
+}
+
+function flood(
+  start: number,
+  energy: Uint8Array,
+  visited: Uint8Array,
+  width: number,
+  height: number,
+  threshold: number,
+): number[] {
+  const ctx: Flood = { energy, visited, stack: [start], threshold, width, height };
+  const pixels: number[] = [];
+  visited[start] = 1;
+
+  while (ctx.stack.length) {
+    const i = ctx.stack.pop() as number;
+    pixels.push(i);
+    expand(ctx, i);
+  }
+  return pixels;
+}
+
+interface Flood {
+  energy: Uint8Array;
+  visited: Uint8Array;
+  stack: number[];
+  threshold: number;
+  width: number;
+  height: number;
+}
+
+function expand(ctx: Flood, i: number): void {
+  const x = i % ctx.width;
+  const y = (i - x) / ctx.width;
+  add(ctx, x > 0 ? i - 1 : -1);
+  add(ctx, x < ctx.width - 1 ? i + 1 : -1);
+  add(ctx, y > 0 ? i - ctx.width : -1);
+  add(ctx, y < ctx.height - 1 ? i + ctx.width : -1);
+}
+
+function add(ctx: Flood, n: number): void {
+  if (n < 0 || ctx.visited[n] || ctx.energy[n] <= ctx.threshold) return;
+  ctx.visited[n] = 1;
+  ctx.stack.push(n);
 }
 
 function boxBounds(pixels: number[], width: number): { x0: number; x1: number; y0: number; y1: number } {
@@ -166,31 +227,43 @@ function boxBounds(pixels: number[], width: number): { x0: number; x1: number; y
 }
 
 function otsu(values: Uint8Array): { threshold: number; darkMean: number; brightMean: number } {
-  const hist = new Uint32Array(256);
-  for (const v of values) hist[v]++;
-  let totalSum = 0;
-  for (let i = 0; i < 256; i++) totalSum += i * hist[i];
-  let darkWeight = 0,
-    darkSum = 0,
-    threshold = 0,
-    best = 0,
-    darkMean = 0,
-    brightMean = 1;
+  const hist = histogram(values);
+  const total = values.length;
+  const totalSum = weightedSum(hist);
+  let darkWeight = 0;
+  let darkSum = 0;
+  let best = { threshold: 0, darkMean: 0, brightMean: 1, variance: -1 };
+
   for (let i = 0; i < 256; i++) {
     darkWeight += hist[i];
-    if (darkWeight === 0) continue;
-    const brightWeight = values.length - darkWeight;
-    if (brightWeight === 0) break;
     darkSum += i * hist[i];
-    const dm = darkSum / darkWeight;
-    const bm = (totalSum - darkSum) / brightWeight;
-    const variance = darkWeight * brightWeight * (dm - bm) ** 2;
-    if (variance > best) {
-      best = variance;
-      threshold = i;
-      darkMean = dm;
-      brightMean = bm;
-    }
+    const split = splitAt(darkWeight, darkSum, total, totalSum);
+    if (split && split.variance > best.variance) best = { threshold: i, ...split };
   }
-  return { threshold, darkMean, brightMean };
+  return { threshold: best.threshold, darkMean: best.darkMean, brightMean: best.brightMean };
+}
+
+function histogram(values: Uint8Array): Uint32Array {
+  const hist = new Uint32Array(256);
+  for (const v of values) hist[v]++;
+  return hist;
+}
+
+function weightedSum(hist: Uint32Array): number {
+  let sum = 0;
+  for (let i = 0; i < 256; i++) sum += i * hist[i];
+  return sum;
+}
+
+function splitAt(
+  darkWeight: number,
+  darkSum: number,
+  total: number,
+  totalSum: number,
+): { variance: number; darkMean: number; brightMean: number } | null {
+  const brightWeight = total - darkWeight;
+  if (darkWeight === 0 || brightWeight === 0) return null;
+  const darkMean = darkSum / darkWeight;
+  const brightMean = (totalSum - darkSum) / brightWeight;
+  return { variance: darkWeight * brightWeight * (darkMean - brightMean) ** 2, darkMean, brightMean };
 }

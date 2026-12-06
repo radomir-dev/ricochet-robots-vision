@@ -17,15 +17,14 @@ export function rgbToHsv(r: number, g: number, b: number): Hsv {
   const max = Math.max(r, g, b) / 255;
   const min = Math.min(r, g, b) / 255;
   const delta = max - min;
-  let h = 0;
-
-  if (delta > 0) {
-    if (max === r / 255) h = ((g - b) / 255 / delta + 6) % 6;
-    else if (max === g / 255) h = (b - r) / 255 / delta + 2;
-    else h = (r - g) / 255 / delta + 4;
-    h *= 60;
-  }
+  const h = delta === 0 ? 0 : hue(r, g, b, delta, max);
   return { h, s: max === 0 ? 0 : delta / max, v: max };
+}
+
+function hue(r: number, g: number, b: number, delta: number, max: number): number {
+  if (max === r / 255) return (((g - b) / 255 / delta + 6) % 6) * 60;
+  if (max === g / 255) return ((b - r) / 255 / delta + 2) * 60;
+  return ((r - g) / 255 / delta + 4) * 60;
 }
 
 export function classifyRobotColor({ h, s, v }: Hsv): RobotColor | null {

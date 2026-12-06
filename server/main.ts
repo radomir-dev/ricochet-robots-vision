@@ -30,28 +30,47 @@ createServer((req, res) => {
   });
 }).listen(PORT, () => console.log(`api on http://localhost:${PORT}`));
 
-async function handle(
-  req: import("node:http").IncomingMessage,
-  res: import("node:http").ServerResponse,
-): Promise<void> {
+type Req = import("node:http").IncomingMessage;
+type Res = import("node:http").ServerResponse;
+
+interface Route {
+  path: string;
+  method: string;
+  run: (req: Req, res: Res, url: URL) => Promise<void>;
+}
+
+const IMAGE_PREFIX = "/api/image/";
+const QUARTER_IMAGE_PREFIX = "/api/quarters/image/";
+
+const ROUTES: Route[] = [
+  { path: "/api/samples", method: "GET", run: async (_req, res) => json(res, await listSamples()) },
+  { path: "/api/notes", method: "GET", run: async (_req, res) => json(res, await readNotes()) },
+  { path: "/api/notes", method: "POST", run: saveNote },
+  { path: "/api/upload", method: "POST", run: upload },
+  {
+    path: "/api/quarters",
+    method: "GET",
+    run: async (_req, res) => json(res, { shots: await readShots(), files: await listQuarterPhotos() }),
+  },
+  { path: "/api/quarters", method: "POST", run: saveShots },
+  { path: "/api/scan", method: "POST", run: scan },
+  { path: "/api/solve", method: "POST", run: solve },
+];
+
+async function handle(req: Req, res: Res): Promise<void> {
   const url = new URL(req.url ?? "/", "http://localhost");
   const route = url.pathname;
 
-  if (route === "/api/samples" && req.method === "GET") return json(res, await listSamples());
-  if (route === "/api/notes" && req.method === "GET") return json(res, await readNotes());
-  if (route === "/api/notes" && req.method === "POST") return saveNote(req, res);
-  if (route === "/api/upload" && req.method === "POST") return upload(req, res, url);
-  if (route.startsWith("/api/image/")) return sendImage(decodeURIComponent(route.slice(11)), res);
-  if (route === "/api/quarters" && req.method === "GET")
-    return json(res, { shots: await readShots(), files: await listQuarterPhotos() });
-  if (route === "/api/quarters" && req.method === "POST") return saveShots(req, res);
-  if (route.startsWith("/api/quarters/image/")) return sendFile(quarterPhoto(decodeURIComponent(route.slice(21))), res);
-  if (route === "/api/scan" && req.method === "POST") return scan(req, res);
-  if (route === "/api/solve" && req.method === "POST") return solve(req, res);
+  if (route.startsWith(QUARTER_IMAGE_PREFIX)) {
+    return sendFile(quarterPhoto(decodeURIComponent(route.slice(QUARTER_IMAGE_PREFIX.length))), res);
+  }
+  if (route.startsWith(IMAGE_PREFIX)) return sendImage(decodeURIComponent(route.slice(IMAGE_PREFIX.length)), res);
+
+  const matched = ROUTES.find((entry) => entry.path === route && entry.method === req.method);
+  if (matched) return matched.run(req, res, url);
   if (req.method === "GET") return sendStatic(route, res);
 
-  res.statusCode = 404;
-  res.end("Not found");
+  fail(res, 404, "Not found");
 }
 
 async function scan(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse): Promise<void> {
@@ -123,7 +142,7 @@ async function sendFile(file: string, res: import("node:http").ServerResponse): 
   createReadStream(file).pipe(res);
 }
 
-async function sendStatic(route: string, res: import("node:http").ServerResponse): Promise<void> {
+async function sendStatic(route: string, res: Res): Promise<void> {
   const dist = path.join(ROOT, "dist");
   const target = path.join(dist, route === "/" ? "index.html" : route);
   if (!target.startsWith(dist)) return fail(res, 403, "forbidden");
@@ -132,15 +151,18 @@ async function sendStatic(route: string, res: import("node:http").ServerResponse
   } catch {
     return fail(res, 404, "not built");
   }
-  const type = target.endsWith(".html")
-    ? "text/html"
-    : target.endsWith(".js")
-      ? "text/javascript"
-      : target.endsWith(".wasm")
-        ? "application/wasm"
-        : "application/octet-stream";
-  res.setHeader("Content-Type", type);
+  res.setHeader("Content-Type", staticType(target));
   createReadStream(target).pipe(res);
+}
+
+const STATIC_TYPES: Record<string, string> = {
+  html: "text/html",
+  js: "text/javascript",
+  wasm: "application/wasm",
+};
+
+function staticType(target: string): string {
+  return STATIC_TYPES[path.extname(target).slice(1)] ?? "application/octet-stream";
 }
 
 function json(res: import("node:http").ServerResponse, value: unknown): void {
