@@ -11,7 +11,7 @@ export interface Point {
   y: number;
 }
 
-export function placeHand(group: SVGGElement, at: Point): void {
+function placeHand(group: SVGGElement, at: Point): void {
   group.style.transform = `translate(${at.x}px, ${at.y}px) scale(${SCALE})`;
 }
 
