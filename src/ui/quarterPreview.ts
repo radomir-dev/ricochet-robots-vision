@@ -113,6 +113,22 @@ export function drawTargetShape(
   ctx.fillStyle = colour;
   ctx.strokeStyle = "#0f172a";
   ctx.lineWidth = Math.max(1, r * 0.12);
+
+  if (shape === "vortex") {
+    ["#ef4444", "#eab308", "#22c55e", "#3b82f6"].forEach((fill, index) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, (index * Math.PI) / 2, ((index + 1) * Math.PI) / 2);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    });
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    return;
+  }
+
   ctx.beginPath();
   let hollow = false;
   switch (shape) {
@@ -134,19 +150,9 @@ export function drawTargetShape(
       hexPath(ctx, cx, cy, r * 0.5, -1);
       hollow = true;
       break;
-    case "vortex":
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      break;
   }
   ctx.fill(hollow ? "evenodd" : "nonzero");
   ctx.stroke();
-  if (shape === "vortex") {
-    ctx.strokeStyle = "#ddd8cd";
-    ctx.lineWidth = Math.max(1, r * 0.25);
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.55, 0.4, Math.PI * 1.7);
-    ctx.stroke();
-  }
 }
 
 /** Six-sided contour; direction -1 winds the other way so even-odd fill leaves a hole. */

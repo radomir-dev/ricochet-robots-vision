@@ -875,7 +875,10 @@ resetRobots.addEventListener("click", () => {
 function syncTarget(): void {
   if (!scan) return;
   robotPicker.setTargets(
-    scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })),
+    scan.targets.map((target) => ({
+      ...target,
+      shape: target.label === "vortex" ? "vortex" : target.label.split(" ")[1],
+    })),
     true,
   );
   const target = targetFor(scan, centerOverride);
