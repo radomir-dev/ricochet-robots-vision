@@ -296,6 +296,17 @@ export class RobotPicker {
       });
     }
 
+    if (this.showTargets && !this.showPhoto) {
+      ctx.globalAlpha = 0.9;
+      for (const mark of this.targets) {
+        const cx = (gx(mark.cell.x) + gx(mark.cell.x + 1)) / 2;
+        const cy = (gy(mark.cell.y) + gy(mark.cell.y + 1)) / 2;
+        const colour = mark.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[mark.colour];
+        drawTargetShape(ctx, cx, cy, cell * 0.3, (mark.shape as never) ?? "circle", colour);
+      }
+      ctx.globalAlpha = 1;
+    }
+
     for (const color of ROBOT_COLORS) {
       const placed = this.robots[color];
       if (!placed && !this.showParked) continue;
@@ -341,17 +352,6 @@ export class RobotPicker {
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
-    }
-
-    if (this.showTargets && !this.showPhoto) {
-      ctx.globalAlpha = 0.9;
-      for (const mark of this.targets) {
-        const cx = (gx(mark.cell.x) + gx(mark.cell.x + 1)) / 2;
-        const cy = (gy(mark.cell.y) + gy(mark.cell.y + 1)) / 2;
-        const colour = mark.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[mark.colour];
-        drawTargetShape(ctx, cx, cy, cell * 0.24, (mark.shape as never) ?? "circle", colour);
-      }
-      ctx.globalAlpha = 1;
     }
 
     if (this.target) {

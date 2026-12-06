@@ -6,8 +6,8 @@
     "verified": false,
     "corners": [
       {
-        "x": 990,
-        "y": 753
+        "x": 987,
+        "y": 748
       },
       {
         "x": 2972,
@@ -22,7 +22,28 @@
         "y": 2553
       }
     ],
-    "robots": null,
+    "robots": {
+      "red": {
+        "x": 12,
+        "y": 2
+      },
+      "yellow": {
+        "x": 12,
+        "y": 11
+      },
+      "green": {
+        "x": 4,
+        "y": 12
+      },
+      "blue": {
+        "x": 2,
+        "y": 2
+      },
+      "black": {
+        "x": 7,
+        "y": 3
+      }
+    },
     "center": {
       "colour": "red",
       "shape": "square"
@@ -30,8 +51,8 @@
     "detected": {
       "corners": [
         {
-          "x": 990,
-          "y": 753
+          "x": 987,
+          "y": 748
         },
         {
           "x": 2972,
@@ -113,8 +134,8 @@
       }
     },
     "center": {
-      "colour": "blue",
-      "shape": "square"
+      "colour": "red",
+      "shape": "triangle"
     },
     "detected": {
       "corners": [

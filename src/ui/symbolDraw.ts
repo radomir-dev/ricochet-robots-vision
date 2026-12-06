@@ -82,18 +82,30 @@ function drawSymbolGlyph(
     ctx.fillStyle = outline;
     ctx.fill();
   } else if (shape === "triangle") {
-    ctx.strokeStyle = ctx.fillStyle;
-    ctx.lineWidth = Math.max(2, r * 0.16);
-    for (let ray = 0; ray < 8; ray += 1) {
-      const angle = (ray * Math.PI) / 4;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(angle) * r * 0.8, cy + Math.sin(angle) * r * 0.8);
-      ctx.lineTo(cx + Math.cos(angle) * r * 0.97, cy + Math.sin(angle) * r * 0.97);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = outline;
-    drawPolygon(ctx, cx, cy, r * 0.66, 3, -Math.PI / 2);
+    drawPolygon(ctx, cx, cy, r * 0.82, 3, -Math.PI / 2);
     ctx.fill();
+    ctx.stroke();
+
+    const sunY = cy + r * 0.05;
+    const sun = r * 0.34;
+    ctx.fillStyle = "#f8fafc";
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = Math.max(1, r * 0.1);
+
+    // Starburst: alternating long and short points, drawn like the printed sun.
+    ctx.beginPath();
+    for (let point = 0; point < 16; point += 1) {
+      const angle = (Math.PI / 8) * point - Math.PI / 2;
+      const reach = point % 2 === 0 ? sun * 1.55 : sun * 1.12;
+      const px = cx + Math.cos(angle) * reach;
+      const py = sunY + Math.sin(angle) * reach;
+      if (point === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.moveTo(cx + sun * 0.72, sunY);
+    ctx.arc(cx, sunY, sun * 0.72, 0, Math.PI * 2);
+    ctx.fill("evenodd");
     ctx.stroke();
   } else if (shape === "star") {
     drawPolygon(ctx, cx, cy, r * 0.7, 6, 0);
@@ -139,15 +151,25 @@ const TARGET_SYMBOL: Record<string, CenterSymbol["shape"]> = {
   vortex: "vortex",
 };
 
+const GLYPH_EXTENT: Record<CenterSymbol["shape"], number> = {
+  moon: 0.62,
+  triangle: 0.82,
+  planet: 0.82,
+  star: 0.7,
+  vortex: 1,
+};
+
+/** `half` is how far the finished glyph may reach, so every shape fills the same box. */
 export function drawTargetSymbol(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  r: number,
+  half: number,
   shape: string | undefined,
   colour: string,
 ): void {
-  drawSymbolGlyph(ctx, cx, cy, r, TARGET_SYMBOL[shape ?? "circle"] ?? "moon", colour, "#0f172a");
+  const glyph = TARGET_SYMBOL[shape ?? "circle"] ?? "moon";
+  drawSymbolGlyph(ctx, cx, cy, half / GLYPH_EXTENT[glyph], glyph, colour, "#0f172a");
 }
 
 function drawPolygon(
