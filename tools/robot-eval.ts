@@ -6,7 +6,6 @@ import { detectBoardCorners } from "../src/cv/corners";
 import { warp } from "../src/cv/homography";
 import { rectify } from "../src/cv/rectify";
 import { parseBoardWithQuarters } from "../src/cv/boardParser";
-import { findRobots } from "../src/cv/robotDetect";
 import { ROOT } from "../server/store";
 
 const DIRS = [path.join(ROOT, "samples/board-games"), path.join(ROOT, "samples/custom")];
@@ -39,7 +38,7 @@ for (const { dir, file } of files) {
   if (!quad) continue;
   const warped = warp(image, quad as never, 800);
   const even = rectify(warped, parseBoardWithQuarters(warped).grid);
-  const newR = findRobots(even);
+  const newR = parseBoardWithQuarters(even).board.robots;
   checked += 1;
 
   for (const colour of ["red", "yellow", "green", "blue", "black"] as const) {

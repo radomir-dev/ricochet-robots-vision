@@ -1,4 +1,4 @@
-import { ROBOT_COLORS, SIZE, type Board, type RobotColor } from "../solver/boardState";
+import { ROBOT_COLORS, SIZE, type Board, type Cell, type RobotColor } from "../solver/boardState";
 import { rgbToHsv } from "./colorSpace";
 
 const ROBOT_SHARE = 0.26;
@@ -11,14 +11,14 @@ interface Candidate {
   share: number;
 }
 
-export function findRobots(image: ImageData): Board["robots"] {
+export function findRobots(image: ImageData, avoid: Cell[] = []): Board["robots"] {
   const plain = detect(image, 1);
   const robots = countRobots(plain.robots) === 5 ? plain.robots : mergeLifted(image, plain.robots);
   if (robots.black) return robots;
 
   // Black has no colour to match, so a piece the colour pass missed is found as the one
   // cell far darker than the board around it.
-  const guess = darkestCell(plain.cells);
+  const guess = darkestCell(plain.cells, robots, avoid);
   return guess ? { ...robots, black: guess } : robots;
 }
 
@@ -59,12 +59,23 @@ function detect(image: ImageData, boost: number): { robots: Board["robots"]; cel
 
 const DARKEST_MEAN = 0.12;
 const DARKEST_MARGIN = 0.6;
+const DIMMEST_MEAN = 0.3;
+const DIMMEST_MARGIN = 0.8;
 
-function darkestCell(cells: DarkCell[]): { x: number; y: number } | null {
-  const [best, second] = cells.toSorted((a, b) => a.mean - b.mean);
-  if (!best || !second) return null;
-  if (best.mean >= DARKEST_MEAN || best.mean >= second.mean * DARKEST_MARGIN) return null;
-  return { x: best.x, y: best.y };
+function darkestCell(cells: DarkCell[], robots: Board["robots"], avoid: Cell[]): { x: number; y: number } | null {
+  const taken = new Set<string>([
+    ...ROBOT_COLORS.map((colour) => robots[colour])
+      .filter((cell) => cell !== null)
+      .map((cell) => `${cell.x},${cell.y}`),
+    ...avoid.map((cell) => `${cell.x},${cell.y}`),
+  ]);
+  const [best, second] = cells.filter((cell) => !taken.has(`${cell.x},${cell.y}`)).toSorted((a, b) => a.mean - b.mean);
+  if (!best) return null;
+  const spot = { x: best.x, y: best.y };
+  if (best.mean < DARKEST_MEAN && (!second || best.mean < second.mean * DARKEST_MARGIN)) return spot;
+  // A piece leaning against the border is half in the frame, so it never gets as dark as one in the open.
+  if (best.mean < DIMMEST_MEAN && (!second || best.mean < second.mean * DIMMEST_MARGIN)) return spot;
+  return null;
 }
 
 function collectCandidates(candidates: Record<RobotColor, Candidate[]>, stats: CellStats, x: number, y: number): void {
