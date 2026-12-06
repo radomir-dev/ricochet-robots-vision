@@ -3,7 +3,7 @@ import type { CenterSymbol } from "../cv/centerSymbol";
 import type { Quarter } from "../cv/quarters";
 import { ROBOT_COLORS_CSS } from "./boardPreview";
 import type { RobotSurface } from "./solutionPlayer";
-import { drawTargetSymbol } from "./symbolDraw";
+import { symbolDataUrl } from "./symbols";
 import type { GridLines } from "./wallDraw";
 
 type Robots = Board["robots"];
@@ -13,26 +13,6 @@ interface TargetMark {
   colour: RobotColor | "any";
   shape?: string;
   rotation?: number;
-}
-
-const SVG_CACHE = new Map<string, string>();
-
-function symbolUrl(shape: string | undefined, colour: string, rotation: number): string {
-  const key = `${shape}|${colour}|${rotation}`;
-  const cached = SVG_CACHE.get(key);
-  if (cached) return cached;
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    ctx.translate(64, 64);
-    ctx.rotate((rotation * Math.PI) / 180);
-    drawTargetSymbol(ctx, 0, 0, 60, shape, colour);
-  }
-  const url = canvas.toDataURL();
-  SVG_CACHE.set(key, url);
-  return url;
 }
 
 function imageUrl(image: ImageData): string {
@@ -398,7 +378,7 @@ export class HtmlBoard implements RobotSurface {
     if (this.symbol) {
       const img = document.createElement("img");
       img.className = "hb-centre-symbol";
-      img.src = symbolUrl(this.symbol.shape, ROBOT_COLORS_CSS[this.symbol.color as RobotColor] ?? "#e2e8f0", 0);
+      img.src = symbolDataUrl(this.symbol.shape, ROBOT_COLORS_CSS[this.symbol.color as RobotColor] ?? "#e2e8f0", 0);
       img.alt = "";
       block.append(img);
     }
@@ -415,7 +395,7 @@ export class HtmlBoard implements RobotSurface {
       const colour = mark.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[mark.colour];
       const img = document.createElement("img");
       img.className = "hb-target";
-      img.src = symbolUrl(mark.shape, colour, mark.rotation ?? 0);
+      img.src = symbolDataUrl(mark.shape, colour, mark.rotation ?? 0);
       img.alt = "";
       img.style.left = `${rect.left + rect.width / 2}%`;
       img.style.top = `${rect.top + rect.height / 2}%`;

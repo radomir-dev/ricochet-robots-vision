@@ -103,7 +103,7 @@ function shapeMap(quarterId: string): Record<string, TargetShape | "vortex" | un
   return out;
 }
 
-export function drawTargetShape(
+function drawTargetShape(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,

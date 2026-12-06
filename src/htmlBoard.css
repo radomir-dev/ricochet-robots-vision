@@ -39,8 +39,30 @@
 
 .hb-wall {
   position: absolute;
-  background: linear-gradient(#3b444f, #1d232a);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+  box-sizing: border-box;
+  border: 1px solid #16181a;
+  border-radius: 1.5px;
+  background-color: #3a3e43;
+  background-image:
+    radial-gradient(circle, #1a1c1e 1px, #858b92 1.4px, transparent 1.8px),
+    radial-gradient(circle, #e05328 1.5px, #1a1c1e 2px, transparent 2.4px),
+    radial-gradient(circle, #1a1c1e 1px, #858b92 1.4px, transparent 1.8px),
+    repeating-linear-gradient(90deg, transparent 0 13px, #1c1e21 13px 15px, #6c7279 15px 16px),
+    linear-gradient(#757b82 0%, #4c5157 35%, #34383c 75%, #232629 100%);
+  background-size:
+    6px 6px,
+    6px 6px,
+    6px 6px,
+    100% 100%,
+    100% 100%;
+  background-position:
+    16% center,
+    52% center,
+    84% center,
+    0 0,
+    0 0;
+  background-repeat: no-repeat;
+  box-shadow: 0 2px 3px rgb(0 0 0 / 45%);
 }
 
 .hb-wall-h {
@@ -51,6 +73,24 @@
 .hb-wall-v {
   width: 1.4%;
   transform: translateX(-50%);
+  background-image:
+    radial-gradient(circle, #1a1c1e 1px, #858b92 1.4px, transparent 1.8px),
+    radial-gradient(circle, #e05328 1.5px, #1a1c1e 2px, transparent 2.4px),
+    radial-gradient(circle, #1a1c1e 1px, #858b92 1.4px, transparent 1.8px),
+    repeating-linear-gradient(0deg, transparent 0 13px, #1c1e21 13px 15px, #6c7279 15px 16px),
+    linear-gradient(90deg, #757b82 0%, #4c5157 35%, #34383c 75%, #232629 100%);
+  background-size:
+    6px 6px,
+    6px 6px,
+    6px 6px,
+    100% 100%,
+    100% 100%;
+  background-position:
+    center 16%,
+    center 52%,
+    center 84%,
+    0 0,
+    0 0;
 }
 
 .hb-wall::after {

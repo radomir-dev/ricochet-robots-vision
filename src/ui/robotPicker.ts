@@ -3,8 +3,9 @@ import { ROBOT_COLORS_CSS } from "./boardPreview";
 import type { CenterSymbol } from "../cv/centerSymbol";
 import type { Quarter } from "../cv/quarters";
 import { drawCenterSymbol } from "./symbolDraw";
-import { drawTargetShape } from "./quarterPreview";
+import { drawSymbol } from "./symbols";
 import { drawWalls, type GridLines } from "./wallDraw";
+import { cellTexture, drawWallArt } from "./tileTextures";
 
 type Robots = Board["robots"];
 
@@ -231,18 +232,22 @@ export class RobotPicker {
     const size = this.canvas.width;
     const cell = size / SIZE;
 
-    if (this.showPhoto) {
-      ctx.putImageData(this.image, 0, 0);
-    } else {
-      ctx.fillStyle = "#f1f5f9";
-      ctx.fillRect(0, 0, size, size);
-    }
-
     const grid = this.showPhoto ? this.grid : null;
     const gx = (index: number): number => grid?.xs[index] ?? index * cell;
     const gy = (index: number): number => grid?.ys[index] ?? index * cell;
 
-    ctx.strokeStyle = this.showPhoto ? "rgba(148, 163, 184, 0.25)" : "#cbd5e1";
+    if (this.showPhoto) {
+      ctx.putImageData(this.image, 0, 0);
+    } else {
+      const tile = cellTexture();
+      for (let y = 0; y < SIZE; y++) {
+        for (let x = 0; x < SIZE; x++) {
+          ctx.drawImage(tile, gx(x), gy(y), gx(x + 1) - gx(x), gy(y + 1) - gy(y));
+        }
+      }
+    }
+
+    ctx.strokeStyle = this.showPhoto ? "rgba(148, 163, 184, 0.25)" : "rgba(107, 103, 95, 0.35)";
     ctx.lineWidth = 1;
     for (let i = 1; i < SIZE; i++) {
       ctx.beginPath();
@@ -253,12 +258,16 @@ export class RobotPicker {
       ctx.stroke();
     }
 
-    if (this.board) {
-      const accent = this.showPhoto ? undefined : this.quarterAccent();
-      drawWalls(ctx, this.board, cell, this.showPhoto ? "rgba(14, 165, 233, 0.85)" : "#334155", 0.18, {
+    if (this.board && this.showPhoto) {
+      drawWalls(ctx, this.board, cell, "rgba(14, 165, 233, 0.85)", 0.18, {
         grid: grid ?? undefined,
         skipCenterCross: true,
-        accent,
+      });
+    } else if (this.board) {
+      drawWallArt(ctx, this.board, cell, {
+        grid: grid ?? undefined,
+        skipCenterCross: true,
+        accent: this.quarterAccent(),
       });
     }
     if (!this.showPhoto) {
@@ -283,7 +292,13 @@ export class RobotPicker {
     }
 
     const block = { x0: gx(7), y0: gy(7), x1: gx(9), y1: gy(9) };
-    drawCenterSymbol(ctx, this.symbol, block, ROBOT_COLORS_CSS);
+    drawCenterSymbol(ctx, null, block, ROBOT_COLORS_CSS);
+    if (this.symbol) {
+      const cx = (block.x0 + block.x1) / 2;
+      const cy = (block.y0 + block.y1) / 2;
+      const colour = this.symbol.shape === "vortex" ? "#ffffff" : ROBOT_COLORS_CSS[this.symbol.color as RobotColor];
+      drawSymbol(ctx, cx, cy, (block.x1 - block.x0) * 0.27, this.symbol.shape, colour, 0, () => this.render());
+    }
     ctx.globalAlpha = 1;
 
     if (this.quarters) {
@@ -319,7 +334,7 @@ export class RobotPicker {
         const cx = (gx(mark.cell.x) + gx(mark.cell.x + 1)) / 2;
         const cy = (gy(mark.cell.y) + gy(mark.cell.y + 1)) / 2;
         const colour = mark.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[mark.colour];
-        drawTargetShape(ctx, cx, cy, cell * 0.3, (mark.shape as never) ?? "circle", colour, mark.rotation ?? 0);
+        drawSymbol(ctx, cx, cy, cell * 0.3, mark.shape, colour, mark.rotation ?? 0, () => this.render());
       }
       ctx.globalAlpha = 1;
     }
