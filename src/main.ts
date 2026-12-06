@@ -175,7 +175,7 @@ toBoardButton.addEventListener("click", async () => {
   if (!scan) return;
   toBoardButton.disabled = true;
   const image = await warpedImage(scan.warped);
-  view.setRobots(image, board!, scan.grid, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
+  view.setRobots(image, board!, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
   view.setMirrors(scan.mirrors as never);
   view.setTargets(
     scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })),

@@ -329,7 +329,7 @@ async function paint(): Promise<void> {
   };
   const image = await warpedImage(scan.warped);
   const symbol = overrideSymbol(scan.centerSymbol);
-  htmlBoard.setRobots(image, board, scan.grid, symbol, scan.quarters as unknown as Quarter[]);
+  htmlBoard.setRobots(image, board, symbol, scan.quarters as unknown as Quarter[]);
   htmlBoard.setMirrors(scan.mirrors);
   syncTarget();
 

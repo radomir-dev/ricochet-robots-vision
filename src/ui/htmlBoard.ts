@@ -4,7 +4,6 @@ import type { Quarter } from "../cv/quarters";
 import { ROBOT_COLORS_CSS } from "./boardPreview";
 import type { RobotSurface } from "./solutionPlayer";
 import { symbolDataUrl } from "./symbols";
-import type { GridLines } from "../cv/grid";
 import { horizontalJoints, keepsCentreAccent, verticalJoints, wallExtent } from "./wallGeometry";
 
 type Robots = Board["robots"];
@@ -43,7 +42,6 @@ function imageUrl(image: ImageData): string {
 export class HtmlBoard implements RobotSurface {
   private robots: Robots = { red: null, yellow: null, black: null, green: null, blue: null };
   private board: Board | null = null;
-  private grid: GridLines | null = null;
   private symbol: CenterSymbol | null = null;
   private quarters: readonly Quarter[] | null = null;
   private targets: TargetMark[] = [];
@@ -55,8 +53,6 @@ export class HtmlBoard implements RobotSurface {
   private showTargets = false;
   private moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null = null;
   private parked = {} as Record<RobotColor, Cell>;
-  private width = 1;
-  private height = 1;
   private field: HTMLElement | null = null;
   private drag: { colour: RobotColor; from: Cell; moved: boolean; token: HTMLElement; parked: boolean } | null = null;
   private centreDown = false;
@@ -89,17 +85,8 @@ export class HtmlBoard implements RobotSurface {
     this.root.replaceChildren();
   }
 
-  setRobots(
-    image: ImageData,
-    board: Board,
-    grid?: GridLines,
-    symbol?: CenterSymbol | null,
-    quarters?: readonly Quarter[] | null,
-  ): void {
-    this.width = image.width;
-    this.height = image.height;
+  setRobots(image: ImageData, board: Board, symbol?: CenterSymbol | null, quarters?: readonly Quarter[] | null): void {
     this.board = board;
-    this.grid = grid ?? null;
     this.symbol = symbol ?? null;
     this.quarters = quarters ?? null;
     this.robots = { ...board.robots };
@@ -276,17 +263,15 @@ export class HtmlBoard implements RobotSurface {
     this.renderRobots();
   }
 
-  private axis(index: number, horizontal: boolean): number {
-    const lines = horizontal ? (this.grid?.xs ?? null) : (this.grid?.ys ?? null);
-    const total = horizontal ? this.width : this.height;
-    return lines?.[index] !== undefined ? (lines[index] / total) * 100 : (index / SIZE) * 100;
+  private axis(index: number): number {
+    return (index / SIZE) * 100;
   }
 
   private cellRect(cell: { x: number; y: number }): { left: number; top: number; width: number; height: number } {
-    const left = this.axis(cell.x, true);
-    const right = this.axis(cell.x + 1, true);
-    const top = this.axis(cell.y, false);
-    const bottom = this.axis(cell.y + 1, false);
+    const left = this.axis(cell.x);
+    const right = this.axis(cell.x + 1);
+    const top = this.axis(cell.y);
+    const bottom = this.axis(cell.y + 1);
     return { left, top, width: right - left, height: bottom - top };
   }
 
@@ -297,6 +282,7 @@ export class HtmlBoard implements RobotSurface {
   private renderPhoto(): void {
     const layer = this.layer(this.layers.photo);
     layer?.classList.toggle("hidden", !this.showPhoto);
+    this.root.classList.toggle("photo-view", this.showPhoto);
   }
 
   private renderCells(): void {
@@ -344,33 +330,38 @@ export class HtmlBoard implements RobotSurface {
       return bar;
     };
 
+    const shift = (): string => "-50%";
     for (let row = 0; row <= SIZE; row++) {
       for (let x = 0; x < SIZE; x++) {
-        if (!(board.hWalls[row] & (1 << x))) continue;
+        if (row !== 0 && row !== SIZE && !(board.hWalls[row] & (1 << x))) continue;
         const joints = horizontalJoints(board, x, row);
-        const span = wallExtent(this.axis(x, true), this.axis(x + 1, true), joints.start, joints.end);
+        const span = wallExtent(this.axis(x), this.axis(x + 1), joints.start, joints.end);
         const bar = document.createElement("div");
         bar.className = "hb-wall hb-wall-h";
         bar.style.left = `${span.start}%`;
-        bar.style.top = `${this.axis(row, false)}%`;
+        bar.style.top = `${this.axis(row)}%`;
         bar.style.width = `${span.end - span.start}%`;
+        bar.style.transform = `translateY(${shift()})`;
+        if (row === 0 || row === SIZE) bar.classList.add("hb-edge");
         layer.append(accent(bar, x, row, true));
       }
     }
     for (let col = 0; col <= SIZE; col++) {
       for (let y = 0; y < SIZE; y++) {
-        if (!(board.vWalls[col] & (1 << y))) continue;
+        if (col !== 0 && col !== SIZE && !(board.vWalls[col] & (1 << y))) continue;
         const joints = verticalJoints(board, col, y);
-        const span = wallExtent(this.axis(y, false), this.axis(y + 1, false), joints.start, joints.end);
+        const span = wallExtent(this.axis(y), this.axis(y + 1), joints.start, joints.end);
         const bar = document.createElement("div");
         bar.className = "hb-wall hb-wall-v";
-        bar.style.left = `${this.axis(col, true)}%`;
+        bar.style.left = `${this.axis(col)}%`;
         bar.style.top = `${span.start}%`;
         bar.style.height = `${span.end - span.start}%`;
+        bar.style.transform = `translateX(${shift()})`;
+        if (col === 0 || col === SIZE) bar.classList.add("hb-edge");
         layer.append(accent(bar, col, y, false));
       }
     }
-    layer.classList.toggle("hidden", this.showPhoto);
+    layer.classList.toggle("photo", this.showPhoto);
   }
 
   private accentAt(x: number, y: number): string {
@@ -401,8 +392,8 @@ export class HtmlBoard implements RobotSurface {
     if (!layer) return;
     layer.replaceChildren();
     const rect = this.cellRect({ x: 7, y: 7 });
-    const right = this.axis(9, true);
-    const bottom = this.axis(9, false);
+    const right = this.axis(9);
+    const bottom = this.axis(9);
     const block = document.createElement("div");
     block.className = "hb-centre-block";
     block.style.left = `${rect.left}%`;
@@ -466,12 +457,12 @@ export class HtmlBoard implements RobotSurface {
       const top = document.createElement("span");
       top.className = "hb-coord hb-coord-x";
       top.textContent = String(i);
-      top.style.left = `${outerPercent((this.axis(i, true) + this.axis(i + 1, true)) / 2)}%`;
+      top.style.left = `${outerPercent((this.axis(i) + this.axis(i + 1)) / 2)}%`;
       layer.append(top);
       const side = document.createElement("span");
       side.className = "hb-coord hb-coord-y";
       side.textContent = String(i);
-      side.style.top = `${outerPercent((this.axis(i, false) + this.axis(i + 1, false)) / 2)}%`;
+      side.style.top = `${outerPercent((this.axis(i) + this.axis(i + 1)) / 2)}%`;
       layer.append(side);
     }
   }
