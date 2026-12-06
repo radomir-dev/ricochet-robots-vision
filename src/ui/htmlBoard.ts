@@ -66,7 +66,8 @@ export class HtmlBoard implements RobotSurface {
   private moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null = null;
   private parked = {} as Record<RobotColor, Cell>;
   private field: HTMLElement | null = null;
-  private drag: { colour: RobotColor; from: Cell; moved: boolean; token: HTMLElement; parked: boolean } | null = null;
+  private drag: { colour: RobotColor; from: Cell; moved: boolean; token: HTMLImageElement; parked: boolean } | null =
+    null;
   private centreDown = false;
   private readonly layers = {
     photo: "hb-photo",
@@ -540,20 +541,21 @@ export class HtmlBoard implements RobotSurface {
       token.dataset.colour = colour;
       token.draggable = false;
       token.alt = "";
-      token.src = robotTokenDataUrl(ROBOT_COLORS_CSS[colour]);
-      this.positionRobot(token, colour, position);
+      const fill = ROBOT_COLORS_CSS[colour];
+      token.src = placed ? robotTokenDataUrl(fill) : robotPlateDataUrl(fill);
+      this.positionRobot(token, colour, position, placed ? ROBOT_SCALE : PLACK_SCALE);
       layer.append(token);
     }
   }
 
-  private positionRobot(token: HTMLElement, colour: RobotColor, fallback: Cell): void {
+  private positionRobot(token: HTMLElement, colour: RobotColor, fallback: Cell, scale = ROBOT_SCALE): void {
     const moving = this.moving && this.moving.colour === colour ? this.moving : null;
     const from = this.cellRect(moving?.from ?? fallback);
     const to = this.cellRect(moving?.to ?? fallback);
     const t = moving ? moving.t : 0;
     const left = from.left + from.width / 2 + (to.left + to.width / 2 - (from.left + from.width / 2)) * t;
     const top = from.top + from.height / 2 + (to.top + to.height / 2 - (from.top + from.height / 2)) * t;
-    const px = ((this.field?.clientWidth ?? this.root.clientWidth) / SIZE) * ROBOT_SCALE;
+    const px = ((this.field?.clientWidth ?? this.root.clientWidth) / SIZE) * scale;
     token.style.left = `${left}%`;
     token.style.top = `${top}%`;
     token.style.width = `${px}px`;
@@ -563,7 +565,7 @@ export class HtmlBoard implements RobotSurface {
   private onDown(event: PointerEvent): void {
     const target = (event.target as HTMLElement).closest<HTMLElement>(".hb-robot, .hb-plack");
     const robot = target?.dataset.colour
-      ? this.root.querySelector<HTMLElement>(`.hb-robot[data-colour="${target.dataset.colour}"]`)
+      ? this.root.querySelector<HTMLImageElement>(`.hb-robot[data-colour="${target.dataset.colour}"]`)
       : null;
     if (!target || !robot) {
       this.centreDown = this.centreCellAt(event.clientX, event.clientY);
@@ -595,6 +597,10 @@ export class HtmlBoard implements RobotSurface {
     if (!cell) return;
     const { colour } = this.drag;
     this.drag.moved = true;
+    if (this.drag.parked) {
+      this.drag.parked = false;
+      this.drag.token.src = robotTokenDataUrl(ROBOT_COLORS_CSS[colour]);
+    }
     this.robots[colour] = cell;
     this.placks[colour] = cell;
     const plate = this.ensurePlack(colour);
