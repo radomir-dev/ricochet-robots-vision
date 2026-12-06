@@ -64,7 +64,17 @@ export function drawCenterSymbol(
     ctx.fillStyle = "#f8fafc";
     ctx.fill();
   } else if (symbol.shape === "triangle") {
-    drawPolygon(ctx, cx, cy, r * 0.72, 3, -Math.PI / 2);
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = Math.max(2, Math.min(width, height) * 0.03);
+    for (let ray = 0; ray < 8; ray += 1) {
+      const angle = (ray * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(angle) * r * 0.8, cy + Math.sin(angle) * r * 0.8);
+      ctx.lineTo(cx + Math.cos(angle) * r * 0.97, cy + Math.sin(angle) * r * 0.97);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#f8fafc";
+    drawPolygon(ctx, cx, cy, r * 0.66, 3, -Math.PI / 2);
     ctx.fill();
     ctx.stroke();
   } else if (symbol.shape === "star") {

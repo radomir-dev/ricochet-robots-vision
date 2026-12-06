@@ -5962,7 +5962,7 @@
   "upload-20261205043809-ru5o.jpg": {
     "file": "upload-20261205043809-ru5o.jpg",
     "note": "",
-    "remove": false,
+    "remove": true,
     "verified": false,
     "corners": [
       {
@@ -6038,7 +6038,7 @@
   "upload-20261205043235-954n.jpg": {
     "file": "upload-20261205043235-954n.jpg",
     "note": "",
-    "remove": false,
+    "remove": true,
     "verified": false,
     "corners": [
       {
@@ -6105,7 +6105,7 @@
   "upload-20261205043318-qywp.jpg": {
     "file": "upload-20261205043318-qywp.jpg",
     "note": "",
-    "remove": false,
+    "remove": true,
     "verified": false,
     "corners": [
       {
@@ -6278,6 +6278,10 @@
         "y": 12
       }
     },
+    "center": {
+      "colour": "yellow",
+      "shape": "triangle"
+    },
     "detected": {
       "corners": [
         {
@@ -6388,7 +6392,7 @@
   "upload-20261205045153-w3hp.jpg": {
     "file": "upload-20261205045153-w3hp.jpg",
     "note": "",
-    "remove": false,
+    "remove": true,
     "verified": false,
     "corners": [
       {
@@ -6429,6 +6433,10 @@
         "x": 12,
         "y": 7
       }
+    },
+    "center": {
+      "colour": "yellow",
+      "shape": "triangle"
     },
     "detected": {
       "corners": [
@@ -6637,6 +6645,10 @@
       }
     ],
     "robots": null,
+    "center": {
+      "colour": "green",
+      "shape": "circle"
+    },
     "detected": {
       "corners": [
         {
@@ -6704,6 +6716,10 @@
       }
     ],
     "robots": null,
+    "center": {
+      "colour": "yellow",
+      "shape": "triangle"
+    },
     "detected": {
       "corners": [
         {
@@ -6951,5 +6967,17 @@
         }
       }
     }
+  },
+  "upload-20261205044711-uxvz.jpg": {
+    "remove": true
+  },
+  "upload-20261205231154-zzos.jpg": {
+    "remove": true
+  },
+  "upload-20261205231239-3yey.jpg": {
+    "remove": true
+  },
+  "upload-20261205231436-4jfj.jpg": {
+    "remove": true
   }
 }

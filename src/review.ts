@@ -507,17 +507,17 @@ const SYMBOL_GLYPH: Record<TargetShape | "vortex", string> = {
 };
 
 const SYMBOL_SHAPE: Record<TargetShape | "vortex", CenterSymbol["shape"]> = {
-  circle: "planet",
+  circle: "moon",
   triangle: "triangle",
-  square: "moon",
+  square: "planet",
   hex: "star",
   vortex: "vortex",
 };
 
 const SHAPE_NAME: Record<CenterSymbol["shape"], TargetShape | "vortex"> = {
-  planet: "circle",
+  planet: "square",
   triangle: "triangle",
-  moon: "square",
+  moon: "circle",
   star: "hex",
   vortex: "vortex",
 };
