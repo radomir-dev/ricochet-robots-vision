@@ -39,6 +39,7 @@
 .hb-photo {
   border-radius: 2px;
   overflow: hidden;
+  transition: opacity 180ms ease;
 }
 
 .hb-photo img {
@@ -48,8 +49,21 @@
   object-fit: fill;
 }
 
+/* Fading needs the layer painted, so the hidden photo keeps its box and drops out late. */
 .hb-photo.hidden {
-  display: none;
+  display: block;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 180ms ease,
+    visibility 0s linear 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hb-photo,
+  .hb-photo.hidden {
+    transition: none;
+  }
 }
 
 .hb-cell {
