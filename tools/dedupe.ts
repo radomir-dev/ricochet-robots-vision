@@ -1,90 +1,129 @@
-import "../server/imageData";
-import { readdir, readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { scanImage } from "../server/scan";
 import { ROOT, isImageName } from "../server/store";
 
 interface NoteRow {
-  corners?: Array<{ x: number; y: number }> | null;
+  file?: string;
+  note?: string;
   remove?: boolean;
 }
 
-const apply = process.argv.includes("--apply");
-const includeUploads = process.argv.includes("--all");
+interface Entry {
+  file: string;
+  dir: string;
+  curated: boolean;
+}
+
 const SAMPLE_DIR = path.join(ROOT, "samples/board-games");
 const CUSTOM_DIR = path.join(ROOT, "samples/custom");
 const NOTES_FILE = path.join(ROOT, "review-notes.json");
+const MANIFEST = path.join(SAMPLE_DIR, "manifest.json");
 
-async function notes(): Promise<Record<string, NoteRow>> {
-  return JSON.parse(await readFile(NOTES_FILE, "utf8")) as Record<string, NoteRow>;
+const apply = process.argv.includes("--apply");
+
+async function hash(file: string): Promise<string> {
+  const digest = createHash("sha1");
+  for await (const chunk of createReadStream(file)) digest.update(chunk as Buffer);
+  return digest.digest("hex");
 }
 
-function signature(
-  board: {
-    hWalls: number[];
-    vWalls: number[];
-    robots: Record<string, { x: number; y: number } | null>;
-  },
-  target: { x: number; y: number },
-): string {
-  const walls = [...board.hWalls, ...board.vWalls].join(",");
-  const robots = Object.keys(board.robots)
-    .toSorted()
-    .map((colour) => `${colour}:${board.robots[colour]?.x ?? "-"},${board.robots[colour]?.y ?? "-"}`)
-    .join(";");
-  return `${walls}|${robots}|${target.x},${target.y}`;
+async function readNotes(): Promise<Record<string, NoteRow>> {
+  try {
+    return JSON.parse(await readFile(NOTES_FILE, "utf8")) as Record<string, NoteRow>;
+  } catch {
+    return {};
+  }
+}
+
+/** The review list: newest uploads first, then the curated samples in manifest order. */
+async function entries(): Promise<Entry[]> {
+  const uploads = (await readdir(CUSTOM_DIR).catch(() => [])).filter(isImageName).toSorted().reverse();
+  const existing = new Set((await readdir(SAMPLE_DIR).catch(() => [])).filter(isImageName));
+  let curated: string[] = [];
+  try {
+    const manifest = JSON.parse(await readFile(MANIFEST, "utf8")) as Array<{ file: string }>;
+    curated = manifest.map(({ file }) => file).filter((file) => existing.has(file));
+  } catch {
+    curated = [...existing].toSorted();
+  }
+  return [
+    ...uploads.map((file) => ({ file, dir: CUSTOM_DIR, curated: false })),
+    ...curated.map((file) => ({ file, dir: SAMPLE_DIR, curated: true })),
+  ];
+}
+
+/** A curated photo stays over an upload of it; otherwise the newest reviewed copy wins. */
+function keeperOf(group: Entry[], notes: Record<string, NoteRow>): Entry {
+  const curated = group.filter((entry) => entry.curated);
+  if (curated.length) return curated[0]!;
+  const reviewed = group.filter((entry) => notes[entry.file] !== undefined);
+  const pool = reviewed.length ? reviewed : group;
+  return pool.reduce((a, b) => (b.file > a.file ? b : a));
+}
+
+async function groups(all: Entry[]): Promise<Entry[][]> {
+  const bySize = new Map<number, Entry[]>();
+  for (const entry of all) {
+    const { size } = await stat(path.join(entry.dir, entry.file));
+    bySize.set(size, [...(bySize.get(size) ?? []), entry]);
+  }
+
+  const found: Entry[][] = [];
+  for (const sameSize of bySize.values()) {
+    if (sameSize.length < 2) continue;
+    const byHash = new Map<string, Entry[]>();
+    for (const entry of sameSize) {
+      const digest = await hash(path.join(entry.dir, entry.file));
+      byHash.set(digest, [...(byHash.get(digest) ?? []), entry]);
+    }
+    for (const group of byHash.values()) if (group.length > 1) found.push(group);
+  }
+  return found;
 }
 
 async function main(): Promise<void> {
-  const saved = await notes();
-  const dirs = includeUploads ? [SAMPLE_DIR, CUSTOM_DIR] : [SAMPLE_DIR];
-  const files: Array<{ file: string; dir: string }> = [];
-
-  for (const dir of dirs) {
-    for (const file of (await readdir(dir).catch(() => [])).toSorted()) {
-      if (!isImageName(file) || saved[file]?.remove) continue;
-      files.push({ file, dir });
-    }
-  }
-
-  const seen = new Map<string, string>();
-  const duplicates: Array<{ keep: string; duplicate: string }> = [];
-
-  for (const [index, { file, dir }] of files.entries()) {
-    if (process.stderr.isTTY) process.stderr.write(`\r${index + 1}/${files.length} ${file}`.padEnd(60));
-    try {
-      const result = await scanImage(path.join(dir, file), saved[file]?.corners ?? null);
-      const target = result.targets[result.chosen] ?? result.targets[0];
-      if (!target) continue;
-      const key = signature(result.board as never, target.cell);
-      const keep = seen.get(key);
-      if (keep) duplicates.push({ keep, duplicate: file });
-      else seen.set(key, file);
-    } catch (error) {
-      console.error(`\nfailed to scan ${file}: ${String(error)}`);
-    }
-  }
-  if (process.stderr.isTTY) process.stderr.write("\n");
-
-  if (!duplicates.length) {
-    console.log(`No duplicates among ${files.length} photos.`);
+  const notes = await readNotes();
+  const all = await entries();
+  if (!all.length) {
+    console.log("No review examples to check.");
     return;
   }
 
-  console.log(`${duplicates.length} duplicate photo${duplicates.length === 1 ? "" : "s"} of ${files.length}:`);
-  for (const { keep, duplicate } of duplicates) console.log(`  ${duplicate}  =  ${keep}`);
+  const duplicates = await groups(all);
+  if (!duplicates.length) {
+    console.log(`No duplicate review examples among ${all.length}.`);
+    return;
+  }
+
+  const removals: Array<{ keep: Entry; duplicate: Entry }> = [];
+  for (const group of duplicates) {
+    const keep = keeperOf(group, notes);
+    for (const entry of group) if (entry !== keep) removals.push({ keep, duplicate: entry });
+  }
+
+  const count = removals.length;
+  console.log(`${count} duplicate review example${count === 1 ? "" : "s"} of ${all.length}:`);
+  for (const { keep, duplicate } of removals) console.log(`  ${duplicate.file}  =  ${keep.file}`);
 
   if (!apply) {
-    console.log("\nDry run. Re-run with --apply to mark them remove in review-notes.json.");
+    console.log("\nDry run. Re-run with --apply to delete uploads and mark curated photos remove.");
     return;
   }
 
-  for (const { duplicate } of duplicates) {
-    saved[duplicate] = { ...saved[duplicate], remove: true };
+  for (const { keep, duplicate } of removals) {
+    if (duplicate.curated) {
+      notes[duplicate.file] = { ...notes[duplicate.file], remove: true };
+      continue;
+    }
+    await unlink(path.join(duplicate.dir, duplicate.file));
+    const carried = notes[duplicate.file];
+    if (carried && notes[keep.file] === undefined) notes[keep.file] = { ...carried, file: keep.file };
+    delete notes[duplicate.file];
   }
-  const { writeFile } = await import("node:fs/promises");
-  await writeFile(NOTES_FILE, JSON.stringify(saved, null, 2) + "\n");
-  console.log(`Marked ${duplicates.length} photo${duplicates.length === 1 ? "" : "s"} as remove.`);
+  await writeFile(NOTES_FILE, JSON.stringify(notes, null, 2) + "\n");
+  console.log(`Removed ${count} duplicate review example${count === 1 ? "" : "s"}.`);
 }
 
 await main();
