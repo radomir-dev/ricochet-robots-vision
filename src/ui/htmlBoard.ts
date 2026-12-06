@@ -99,6 +99,7 @@ export class HtmlBoard implements RobotSurface {
   private attentionLayer: SVGSVGElement | null = null;
   private hand: HandCue | null = null;
   private trail: TrailCue | null = null;
+  private trailFadeMs = 1200;
   private attentionRun = 0;
   private readonly layers = {
     photo: "hb-photo",
@@ -263,11 +264,23 @@ export class HtmlBoard implements RobotSurface {
     return hand.travel(start, cellCentre(to)).then(() => hand.grip());
   }
 
+  /** A finished stroke lives this long; the player sets it to three moves' worth. */
+  setTrailFade(ms: number): void {
+    this.trailFadeMs = Math.max(120, Math.round(ms));
+    this.trail?.setFade(this.trailFadeMs);
+  }
+
+  private newTrail(layer: SVGSVGElement): TrailCue {
+    const trail = new TrailCue(layer);
+    trail.setFade(this.trailFadeMs);
+    return trail;
+  }
+
   /** Puts the hand away when playback stops or the board jumps. */
   endCue(): void {
     this.attentionRun++;
     this.attentionLayer?.replaceChildren();
-    this.trail = this.attentionLayer ? new TrailCue(this.attentionLayer) : null;
+    this.trail = this.attentionLayer ? this.newTrail(this.attentionLayer) : null;
     if (this.hand) this.attentionLayer?.append(this.hand.element);
     this.hand?.hide();
   }
@@ -395,7 +408,7 @@ export class HtmlBoard implements RobotSurface {
     attention.setAttribute("preserveAspectRatio", "none");
     field.append(attention);
     this.attentionLayer = attention;
-    this.trail = new TrailCue(attention);
+    this.trail = this.newTrail(attention);
     this.hand = new HandCue(document.createElementNS(SVG_NS, "g"));
     this.hand.element.style.color = CUE_COLOUR;
     this.hand.hide();
@@ -583,8 +596,7 @@ export class HtmlBoard implements RobotSurface {
       const colour = mark.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[mark.colour];
       const img = document.createElement("img");
       img.className = "hb-target";
-      // The vortex is a round print, so its rim feathers out instead of ending in a tile edge.
-      img.src = symbolDataUrl(mark.shape, colour, mark.rotation ?? 0, mark.shape !== "vortex");
+      img.src = symbolDataUrl(mark.shape, colour, mark.rotation ?? 0);
       img.alt = "";
       img.style.left = `${rect.left + rect.width / 2}%`;
       img.style.top = `${rect.top + rect.height / 2}%`;

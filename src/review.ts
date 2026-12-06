@@ -118,6 +118,7 @@ const player = new SolutionPlayer(
     setMoving: (moving) => {
       htmlBoard.setMoving(moving);
     },
+    setTrailFade: (ms) => htmlBoard.setTrailFade(ms),
     attention: (from, to) => htmlBoard.attention(from, to),
     endCue: () => htmlBoard.endCue(),
   },

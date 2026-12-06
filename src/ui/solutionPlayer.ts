@@ -15,6 +15,7 @@ export interface Solution {
 }
 
 export interface RobotSurface {
+  setTrailFade(ms: number): void;
   setRobotsOnly(robots: Board["robots"], syncPlacks?: boolean): void;
   setPlacks(placks: Board["robots"]): void;
   setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void;
@@ -23,6 +24,12 @@ export interface RobotSurface {
 }
 
 const ROBOT_ORDER: RobotColor[] = ["black", "red", "green", "yellow", "blue"];
+const FADE_MOVES = 3;
+
+function moveDuration(step: MoveStep): number {
+  const segments = Math.max(1, (step.path?.length ?? 2) - 1);
+  return Math.max(220, 90 * segments);
+}
 
 const ARROWS: Record<string, string> = { N: "↑", E: "→", S: "↓", W: "←" };
 
@@ -84,6 +91,7 @@ export class SolutionPlayer {
     this.stop();
     this.lastColour = null;
     this.steps = solution?.steps ?? [];
+    this.surface.setTrailFade(this.trailFade());
     this.list.replaceChildren();
     this.steps.forEach((step, index) => {
       const colour = ROBOT_ORDER[step.robot];
@@ -108,6 +116,13 @@ export class SolutionPlayer {
     });
     this.render(0);
     this.surface.setPlacks(this.positions(0));
+  }
+
+  /** One finished stroke lives as long as three moves take, on average. */
+  private trailFade(): number {
+    if (!this.steps.length) return 0;
+    const total = this.steps.reduce((sum, step) => sum + moveDuration(step), 0);
+    return Math.round((total / this.steps.length) * FADE_MOVES);
   }
 
   private bind(): void {

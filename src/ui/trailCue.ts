@@ -1,5 +1,5 @@
 const SVG_NS = "http://www.w3.org/2000/svg";
-const DEFAULT_SPAN = 4000;
+const DEFAULT_FADE = 1200;
 const MAX_SEGMENTS = 40;
 const START_OPACITY = 0.85;
 const MIN_FADE = 120;
@@ -18,19 +18,19 @@ interface Segment {
 
 /**
  * The line each robot drags behind itself. Every finished move keeps its own stroke and
- * fades over the length of the whole animation, so the first moves are faint by the end
- * and the last one is still bright.
+ * fades on its own, so the first moves are faint by the end and the last one is still
+ * bright.
  */
 export class TrailCue {
   private readonly segments: Segment[] = [];
   private current: Segment | null = null;
-  private span = DEFAULT_SPAN;
+  private fadeMs = DEFAULT_FADE;
 
   constructor(private readonly layer: SVGSVGElement) {}
 
-  /** How long one finished stroke takes to fade out — a third of the whole playback. */
-  setSpan(ms: number): void {
-    this.span = Math.max(600, Math.round(ms));
+  /** How long one finished stroke takes to fade out, in milliseconds. */
+  setFade(ms: number): void {
+    this.fadeMs = Math.max(MIN_FADE, Math.round(ms));
   }
 
   follow(at: Point, colour: string): void {
@@ -72,7 +72,7 @@ export class TrailCue {
     this.current = null;
     if (!segment) return;
     segment.fade = segment.path.animate([{ opacity: START_OPACITY }, { opacity: 0 }], {
-      duration: Math.max(MIN_FADE, Math.round(this.span / 3)),
+      duration: this.fadeMs,
       easing: "linear",
       fill: "forwards",
     });

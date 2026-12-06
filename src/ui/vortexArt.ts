@@ -102,7 +102,7 @@ function feather(ctx: CanvasRenderingContext2D, square: boolean): void {
 
   ctx.save();
   ctx.globalCompositeOperation = "destination-in";
-  if (square) ctx.filter = `blur(${Math.round(SIZE * 0.014)}px)`;
+  if (square) ctx.filter = `blur(${Math.round(SIZE * 0.05)}px)`;
   ctx.drawImage(mask, 0, 0);
   ctx.restore();
 }
