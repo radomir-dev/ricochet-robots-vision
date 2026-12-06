@@ -13,10 +13,12 @@ import { horizontalJoints, keepsCentreAccent, verticalJoints, wallExtent } from 
 type Robots = Board["robots"];
 
 const TARGET_SCALE = 0.7;
-const ROUNDER_TARGETS = new Set(["circle", "moon", "square", "planet"]);
+const LARGER_TARGETS = new Set(["circle", "moon", "square", "planet"]);
 
 function targetScale(shape: string | undefined): number {
-  return ROUNDER_TARGETS.has(shape ?? "") ? 0.82 : TARGET_SCALE;
+  const key = shape ?? "";
+  if (key === "vortex") return 1;
+  return LARGER_TARGETS.has(key) ? 0.82 : TARGET_SCALE;
 }
 
 const WALL_PLATE = "#5b6169";
@@ -269,10 +271,10 @@ export class HtmlBoard implements RobotSurface {
     photoLayer.append(img);
     for (const name of [
       this.layers.cells,
+      this.layers.targets,
       this.layers.walls,
       this.layers.mirrors,
       this.layers.centres,
-      this.layers.targets,
       this.layers.frame,
       this.layers.placks,
       this.layers.robots,
