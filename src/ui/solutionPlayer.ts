@@ -91,7 +91,7 @@ export class SolutionPlayer {
       item.append(`${index + 1}. `, swatch, name, " ", arrow);
       item.addEventListener("click", () => {
         this.stop();
-        void this.goTo(index + 1, false);
+        void this.goTo(index, false);
       });
       this.list.append(item);
     });
@@ -131,8 +131,8 @@ export class SolutionPlayer {
   private commit(index: number): void {
     this.index = Math.min(Math.max(index, 0), this.steps.length);
     this.label.textContent = `${this.index} / ${this.steps.length}`;
-    Array.from(this.list.children).forEach((item, i) => item.classList.toggle("active", i === this.index - 1));
-    const active = this.list.children[this.index - 1] as HTMLElement | undefined;
+    Array.from(this.list.children).forEach((item, i) => item.classList.toggle("active", i === this.index));
+    const active = this.list.children[this.index] as HTMLElement | undefined;
     active?.scrollIntoView({ block: "nearest" });
   }
 
@@ -161,12 +161,13 @@ export class SolutionPlayer {
     const to = Math.min(Math.max(index, 0), this.steps.length);
     if (to === this.index) return;
     const from = this.index;
-    this.commit(to);
     if (!animate || Math.abs(to - from) !== 1) {
+      this.commit(to);
       this.surface.setRobotsOnly(this.positions(to));
       return;
     }
     await this.animateStep(Math.max(to, from), this.token);
+    this.commit(to);
   }
 
   private animateStep(index: number, token: number): Promise<void> {
@@ -212,10 +213,11 @@ export class SolutionPlayer {
     this.playing = true;
     this.buttons.play.textContent = "⏸";
     while (this.playing && this.index < this.steps.length) {
-      this.commit(this.index + 1);
+      const step = this.index + 1;
       // Each move waits for the previous animation.
       // oxlint-disable-next-line no-await-in-loop
-      await this.animateStep(this.index, this.token);
+      await this.animateStep(step, this.token);
+      this.commit(step);
     }
     this.stop();
   }

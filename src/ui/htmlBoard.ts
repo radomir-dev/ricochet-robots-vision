@@ -233,6 +233,8 @@ export class HtmlBoard implements RobotSurface {
 
   private build(photo: string): void {
     this.root.replaceChildren();
+    this.plackTokens.clear();
+    this.robotTokens.clear();
     this.root.style.setProperty("--rim", `${RIM}%`);
     const field = document.createElement("div");
     field.className = "hb-field";
