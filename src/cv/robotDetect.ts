@@ -61,8 +61,7 @@ const DARKEST_MEAN = 0.12;
 const DARKEST_MARGIN = 0.6;
 
 function darkestCell(cells: DarkCell[]): { x: number; y: number } | null {
-  const sorted = [...cells].sort((a, b) => a.mean - b.mean);
-  const [best, second] = sorted;
+  const [best, second] = cells.toSorted((a, b) => a.mean - b.mean);
   if (!best || !second) return null;
   if (best.mean >= DARKEST_MEAN || best.mean >= second.mean * DARKEST_MARGIN) return null;
   return { x: best.x, y: best.y };
