@@ -106,7 +106,7 @@ const player = new SolutionPlayer(
   playback,
   {
     setRobotsOnly: (next, syncPlacks = true) => {
-      robots = next;
+      // Playback only moves the tokens; `robots` stays the puzzle the solution was built from.
       htmlBoard.setRobotsOnly(next, syncPlacks);
     },
     setPlacks: (placks) => {
