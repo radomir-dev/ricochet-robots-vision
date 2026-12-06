@@ -15,7 +15,12 @@ export class RobotPicker {
   private symbol: CenterSymbol | null = null;
   private target: { x: number; y: number } | null = null;
   private targetColour: RobotColor | "any" = "any";
-  private targets: Array<{ cell: { x: number; y: number }; colour: RobotColor | "any"; shape?: string }> = [];
+  private targets: Array<{
+    cell: { x: number; y: number };
+    colour: RobotColor | "any";
+    shape?: string;
+    rotation?: number;
+  }> = [];
   private showTargets = false;
   private showCoords = false;
   private mirrors: Array<{ x: number; y: number; left: boolean; colour: RobotColor }> = [];
@@ -302,7 +307,7 @@ export class RobotPicker {
         const cx = (gx(mark.cell.x) + gx(mark.cell.x + 1)) / 2;
         const cy = (gy(mark.cell.y) + gy(mark.cell.y + 1)) / 2;
         const colour = mark.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[mark.colour];
-        drawTargetShape(ctx, cx, cy, cell * 0.3, (mark.shape as never) ?? "circle", colour);
+        drawTargetShape(ctx, cx, cy, cell * 0.3, (mark.shape as never) ?? "circle", colour, mark.rotation ?? 0);
       }
       ctx.globalAlpha = 1;
     }

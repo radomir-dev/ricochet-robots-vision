@@ -12,6 +12,8 @@ export interface BoardTarget {
   cell: Cell;
   colour: RobotColor | "any";
   label: string;
+  /** Clockwise rotation of the quarter the symbol is printed in, in degrees. */
+  rotation?: number;
 }
 
 /** The seventy target a board offers: four per quarter, rotated into place, plus the vortex. */
@@ -21,14 +23,19 @@ export function boardTargets(quarters: readonly Quarter[]): BoardTarget[] {
     const entry = QUARTER_TARGETS[quarter.id];
     if (entry?.vortex) {
       const cell = rotateCell(entry.vortex.x, entry.vortex.y, slot as QuadrantSlot);
-      out.push({ cell, colour: "any", label: "vortex" });
+      out.push({ cell, colour: "any", label: "vortex", rotation: slot * 90 });
     }
   });
   if (out.length === 0) out.push({ cell: { x: 7, y: 7 }, colour: "any", label: "vortex" });
   quarters.forEach((quarter, slot) => {
     for (const target of QUARTER_TARGETS[quarter.id]?.targets ?? []) {
       const cell = rotateCell(target.x, target.y, slot as QuadrantSlot);
-      out.push({ cell, colour: target.colour, label: `${target.colour} ${target.shape}` });
+      out.push({
+        cell,
+        colour: target.colour,
+        label: `${target.colour} ${target.shape}`,
+        rotation: slot * 90,
+      });
     }
   });
   return out;

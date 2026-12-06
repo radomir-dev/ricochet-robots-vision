@@ -167,9 +167,14 @@ export function drawTargetSymbol(
   half: number,
   shape: string | undefined,
   colour: string,
+  rotation = 0,
 ): void {
   const glyph = TARGET_SYMBOL[shape ?? "circle"] ?? "moon";
-  drawSymbolGlyph(ctx, cx, cy, half / GLYPH_EXTENT[glyph], glyph, colour, "#0f172a");
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((rotation * Math.PI) / 180);
+  drawSymbolGlyph(ctx, 0, 0, half / GLYPH_EXTENT[glyph], glyph, colour, "#0f172a");
+  ctx.restore();
 }
 
 function drawPolygon(

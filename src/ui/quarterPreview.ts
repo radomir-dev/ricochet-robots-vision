@@ -110,8 +110,9 @@ export function drawTargetShape(
   r: number,
   shape: TargetShape | "vortex" | undefined,
   colour: string,
+  rotation = 0,
 ): void {
-  drawTargetSymbol(ctx, cx, cy, r, shape ?? "circle", colour);
+  drawTargetSymbol(ctx, cx, cy, r, shape ?? "circle", colour, rotation);
 }
 
 export type TargetMap = Record<string, [number, number]>;
