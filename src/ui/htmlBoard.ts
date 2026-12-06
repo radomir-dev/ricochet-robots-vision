@@ -3,6 +3,7 @@ import type { CenterSymbol } from "../cv/centerSymbol";
 import type { Quarter } from "../cv/quarters";
 import { quadrantSlot } from "../cv/quarters";
 import { ROBOT_COLORS_CSS } from "./boardPreview";
+import { arc } from "./attention";
 import type { RobotSurface } from "./solutionPlayer";
 import { symbolDataUrl } from "./symbols";
 import { tokenTiltFor } from "./robotTilt";
@@ -27,6 +28,13 @@ const PLACK_SCALE = 0.9;
 const ROBOT_SCALE = 0.94;
 
 const RIM = 4;
+const TRAVEL = 420;
+const FADE = 160;
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function reduceMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 function bordersCentre(x: number, y: number, horizontal: boolean): boolean {
   return horizontal ? y >= 7 && y <= 9 && x >= 7 && x <= 8 : x >= 7 && x <= 9 && y >= 7 && y <= 8;
@@ -80,6 +88,8 @@ export class HtmlBoard implements RobotSurface {
   private drag: { colour: RobotColor; from: Cell; moved: boolean; token: HTMLImageElement; parked: boolean } | null =
     null;
   private centreDown = false;
+  private attentionLayer: SVGSVGElement | null = null;
+  private attentionRun = 0;
   private readonly layers = {
     photo: "hb-photo",
     cells: "hb-cells",
@@ -188,12 +198,58 @@ export class HtmlBoard implements RobotSurface {
     this.render();
   }
 
-  pulse(colour: RobotColor): void {
-    const token = this.robotTokens.get(colour);
-    if (!token) return;
-    token.classList.remove("pulse");
-    void token.offsetWidth;
-    token.classList.add("pulse");
+  /**
+   * A dot flies from the robot that just moved to the one about to move, leaving a
+   * trail that fades after it lands, so the eye is already on the right piece.
+   */
+  attention(from: Cell | null, to: Cell, colour: RobotColor): Promise<void> {
+    const layer = this.attentionLayer;
+    if (!layer || reduceMotion()) return Promise.resolve();
+    const run = ++this.attentionRun;
+    const { points } = arc(from, to);
+    const head = points[0];
+    const paint = ROBOT_COLORS_CSS[colour];
+
+    const trail = document.createElementNS(SVG_NS, "path");
+    trail.setAttribute("d", points.map((point, i) => `${i ? "L" : "M"}${point.x} ${point.y}`).join(" "));
+    trail.setAttribute("class", "hb-attention-trail");
+    trail.style.stroke = paint;
+
+    const dot = document.createElementNS(SVG_NS, "circle");
+    dot.setAttribute("r", "0.17");
+    dot.setAttribute("cx", String(head.x));
+    dot.setAttribute("cy", String(head.y));
+    dot.setAttribute("class", "hb-attention-head");
+    dot.style.fill = paint;
+
+    layer.replaceChildren(trail, dot);
+    const length = trail.getTotalLength();
+    trail.style.strokeDasharray = `${length}`;
+    const travel = dot.animate(
+      points.map((point) => ({
+        transform: `translate(${point.x - head.x}px, ${point.y - head.y}px)`,
+      })),
+      { duration: TRAVEL, easing: "ease-in-out", fill: "forwards" },
+    );
+    trail.animate([{ strokeDashoffset: `${length}` }, { strokeDashoffset: "0" }], {
+      duration: TRAVEL,
+      easing: "ease-in-out",
+      fill: "forwards",
+    });
+    return travel.finished.then(
+      () => this.fadeAttention(layer, run),
+      () => Promise.resolve(),
+    );
+  }
+
+  private fadeAttention(layer: SVGSVGElement, run: number): Promise<void> {
+    const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: "forwards" });
+    return fade.finished.then(
+      () => {
+        if (run === this.attentionRun) layer.replaceChildren();
+      },
+      () => undefined,
+    );
   }
 
   setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void {
@@ -289,6 +345,12 @@ export class HtmlBoard implements RobotSurface {
     ]) {
       layer(name, `hb-layer ${name}`);
     }
+    const attention = document.createElementNS(SVG_NS, "svg");
+    attention.setAttribute("class", "hb-layer hb-attention");
+    attention.setAttribute("viewBox", `0 0 ${SIZE} ${SIZE}`);
+    attention.setAttribute("preserveAspectRatio", "none");
+    field.append(attention);
+    this.attentionLayer = attention;
     const coords = document.createElement("div");
     coords.className = `hb-layer ${this.layers.coords}`;
     coords.dataset.layer = this.layers.coords;

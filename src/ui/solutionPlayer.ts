@@ -18,15 +18,11 @@ export interface RobotSurface {
   setRobotsOnly(robots: Board["robots"], syncPlacks?: boolean): void;
   setPlacks(placks: Board["robots"]): void;
   setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void;
-  pulse(colour: RobotColor): void;
+  attention(from: Cell | null, to: Cell, colour: RobotColor): Promise<void>;
 }
 
 const ROBOT_ORDER: RobotColor[] = ["black", "red", "green", "yellow", "blue"];
-const PULSE_LEAD = 520;
 
-function reducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 const ARROWS: Record<string, string> = { N: "↑", E: "→", S: "↓", W: "←" };
 
 function element<T extends Element>(root: ParentNode, selector: string): T {
@@ -188,14 +184,16 @@ export class SolutionPlayer {
   private async animateStep(index: number, token: number): Promise<void> {
     const step = this.steps[index - 1];
     const colour = ROBOT_ORDER[step.robot];
-    if (colour !== this.lastColour) {
-      this.lastColour = colour;
-      this.surface.pulse(colour);
-      // The piece waits for its pulse to land, so the eye has time to find it.
-      if (!(await this.wait(reducedMotion() ? 0 : PULSE_LEAD, token))) return;
-    }
     const before = this.positions(index - 1);
     const after = this.positions(index);
+    if (colour !== this.lastColour) {
+      // The cue flies to the new piece, and the move waits for it to land.
+      const from = this.lastColour ? before[this.lastColour] : null;
+      // The cue lands on the piece where it stands now, not where its move ends.
+      const target = before[colour] ?? after[colour];
+      this.lastColour = colour;
+      if (target && !(await this.cue(from, target, colour, token))) return;
+    }
     const start = before[colour];
     const reported = Array.isArray(step.path) ? step.path.filter((cell) => cell && typeof cell.x === "number") : [];
     const path = reported.length > 1 ? reported : start && after[colour] ? [start, after[colour] as Cell] : null;
@@ -228,16 +226,9 @@ export class SolutionPlayer {
     });
   }
 
-  private wait(ms: number, token: number): Promise<boolean> {
-    return new Promise((done) => {
-      const started = performance.now();
-      const tick = (now: number): void => {
-        if (token !== this.token) return done(false);
-        if (now - started >= ms) return done(true);
-        this.animation = requestAnimationFrame(tick);
-      };
-      this.animation = requestAnimationFrame(tick);
-    });
+  private async cue(from: Cell | null, to: Cell, colour: RobotColor, token: number): Promise<boolean> {
+    await this.surface.attention(from, to, colour);
+    return token === this.token;
   }
 
   private async play(): Promise<void> {

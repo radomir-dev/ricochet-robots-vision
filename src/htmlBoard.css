@@ -311,6 +311,21 @@
   }
 }
 
+.hb-attention {
+  overflow: visible;
+}
+
+.hb-attention-trail {
+  fill: none;
+  stroke-width: 0.16;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.hb-attention-head {
+  filter: drop-shadow(0 0 0.35px rgb(255 255 255 / 85%));
+}
+
 .hb-coord {
   position: absolute;
   color: var(--coord, #cbd5e1);
@@ -347,25 +362,6 @@
 
 .hb-robot.flash {
   animation: hb-flash 1.4s ease-out;
-}
-
-.hb-robot.pulse {
-  animation: hb-pulse 0.62s ease-out;
-}
-
-@keyframes hb-pulse {
-  0% {
-    transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) scale(1);
-    filter: drop-shadow(0 0 0 rgb(255 255 255 / 0%));
-  }
-  35% {
-    transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) scale(1.2);
-    filter: drop-shadow(0 0 12px rgb(255 255 255 / 92%));
-  }
-  100% {
-    transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) scale(1);
-    filter: drop-shadow(0 0 0 rgb(255 255 255 / 0%));
-  }
 }
 
 @keyframes hb-flash {

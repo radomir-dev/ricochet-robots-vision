@@ -119,9 +119,7 @@ const player = new SolutionPlayer(
     setMoving: (moving) => {
       htmlBoard.setMoving(moving);
     },
-    pulse: (colour) => {
-      htmlBoard.pulse(colour);
-    },
+    attention: (from, to, colour) => htmlBoard.attention(from, to, colour),
   },
   () => robots,
 );
