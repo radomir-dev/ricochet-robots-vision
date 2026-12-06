@@ -21,6 +21,10 @@ function outerPercent(value: number): number {
   return RIM + (value * (100 - 2 * RIM)) / 100;
 }
 
+function lightSide(x: number, y: number): string {
+  return `${x < SIZE / 2 ? "l" : "r"}${y < SIZE / 2 ? "t" : "b"}`;
+}
+
 interface TargetMark {
   cell: { x: number; y: number };
   colour: RobotColor | "any";
@@ -295,6 +299,7 @@ export class HtmlBoard implements RobotSurface {
           const cell = document.createElement("div");
           cell.className = (x + y) % 2 === 1 ? "hb-cell alt" : "hb-cell";
           cell.dataset.quadrant = this.quarterOf(x, y) ?? "";
+          cell.dataset.light = lightSide(x, y);
           this.positionCell(cell, { x, y });
           layer.append(cell);
         }

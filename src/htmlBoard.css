@@ -54,6 +54,8 @@
 
 .hb-cell {
   --stripe-angle: 45deg;
+  --shade: rgb(0 0 0 / 34%);
+  --sheen: rgb(255 255 255 / 95%);
   position: absolute;
   box-sizing: border-box;
   border: 1px solid #6b6c65;
@@ -104,13 +106,71 @@
     0 0,
     0 0;
   background-repeat: no-repeat;
-  box-shadow:
-    inset 1px 1px 0 rgb(255 255 255 / 35%),
-    inset -1px -1px 0 rgb(0 0 0 / 25%);
 }
 
 .hb-cell.alt {
   --stripe-angle: -45deg;
+}
+
+.hb-cell::before {
+  content: "";
+  position: absolute;
+  inset: 13.5%;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  pointer-events: none;
+}
+
+.hb-cell[data-light="lt"] {
+  box-shadow:
+    inset -1px -1px 0 rgb(255 255 255 / 40%),
+    inset 1px 1px 0 rgb(0 0 0 / 28%);
+}
+
+.hb-cell[data-light="lt"]::before {
+  border-bottom-color: var(--sheen);
+  border-right-color: var(--sheen);
+  border-top-color: var(--shade);
+  border-left-color: var(--shade);
+}
+
+.hb-cell[data-light="rt"] {
+  box-shadow:
+    inset 1px -1px 0 rgb(255 255 255 / 40%),
+    inset -1px 1px 0 rgb(0 0 0 / 28%);
+}
+
+.hb-cell[data-light="rt"]::before {
+  border-bottom-color: var(--sheen);
+  border-left-color: var(--sheen);
+  border-top-color: var(--shade);
+  border-right-color: var(--shade);
+}
+
+.hb-cell[data-light="lb"] {
+  box-shadow:
+    inset -1px 1px 0 rgb(255 255 255 / 40%),
+    inset 1px -1px 0 rgb(0 0 0 / 28%);
+}
+
+.hb-cell[data-light="lb"]::before {
+  border-top-color: var(--sheen);
+  border-right-color: var(--sheen);
+  border-bottom-color: var(--shade);
+  border-left-color: var(--shade);
+}
+
+.hb-cell[data-light="rb"] {
+  box-shadow:
+    inset 1px 1px 0 rgb(255 255 255 / 40%),
+    inset -1px -1px 0 rgb(0 0 0 / 28%);
+}
+
+.hb-cell[data-light="rb"]::before {
+  border-top-color: var(--sheen);
+  border-left-color: var(--sheen);
+  border-bottom-color: var(--shade);
+  border-right-color: var(--shade);
 }
 
 .hb-wall {
