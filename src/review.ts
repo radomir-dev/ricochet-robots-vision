@@ -79,6 +79,7 @@ const cameraCancel = required<HTMLButtonElement>("#camera-cancel");
 const playback = required<HTMLDivElement>("#playback");
 const solving = required<HTMLSpanElement>("#solving");
 const boardCover = required<HTMLDivElement>("#board-cover");
+const boardMissing = required<HTMLDivElement>("#board-missing");
 const recoverBar = required<HTMLDivElement>("#recover");
 const recoverText = required<HTMLSpanElement>("#recover-text");
 const recoverSkip = required<HTMLButtonElement>("#recover-skip");
@@ -145,6 +146,7 @@ let dirty = false;
 let timer = 0;
 let saveTimer = 0;
 let loadToken = 0;
+let manualCorners = false;
 
 function required<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -309,6 +311,7 @@ async function solveCached(
 async function rescan(corners?: Point[] | null): Promise<void> {
   if (!samples.length) return;
   const token = ++loadToken;
+  manualCorners = Boolean(corners?.length === 4);
   recognizedLabel.textContent = "Reading board…";
   try {
     const result = await loadScan(samples[current].file, corners ?? null);
@@ -331,6 +334,18 @@ async function rescan(corners?: Point[] | null): Promise<void> {
 
 async function paint(): Promise<void> {
   if (!scan) return;
+  const lost = !scan.autoCorners && !manualCorners;
+  boardMissing.hidden = !lost;
+  htmlBoardRoot.hidden = lost;
+  if (lost) {
+    recognizedLabel.textContent = "No board found in this photo — drag the corner handles to its edges.";
+    player.setSolution(null);
+    playback.hidden = true;
+    credit.hidden = true;
+    setSolving(false);
+    boardCover.hidden = true;
+    return;
+  }
   const board: Board = {
     hWalls: Uint16Array.from(scan.board.hWalls),
     vWalls: Uint16Array.from(scan.board.vWalls),
