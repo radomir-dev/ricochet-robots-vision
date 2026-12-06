@@ -195,7 +195,7 @@ function symbolSvg(shape: string | undefined, colour: string, rotation = 0): str
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g${turn}>${body}</g></svg>`;
 }
 
-export function symbolDataUrl(shape: string | undefined, colour: string, rotation = 0, square = true): string {
-  if ((TARGET_TO_SYMBOL[shape ?? ""] ?? "") === "vortex") return vortexDataUrl(rotation, square);
+export function symbolDataUrl(shape: string | undefined, colour: string, rotation = 0, squareTile = true): string {
+  if ((TARGET_TO_SYMBOL[shape ?? ""] ?? "") === "vortex") return vortexDataUrl(rotation, squareTile);
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(symbolSvg(shape, colour, rotation))}`;
 }
