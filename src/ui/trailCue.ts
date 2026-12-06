@@ -1,58 +1,88 @@
 const SVG_NS = "http://www.w3.org/2000/svg";
-const FADE = 700;
+const DEFAULT_SPAN = 4000;
+const MAX_SEGMENTS = 40;
+const START_OPACITY = 0.85;
+const MIN_FADE = 120;
 
 export interface Point {
   x: number;
   y: number;
 }
 
+interface Segment {
+  path: SVGPathElement;
+  points: Point[];
+  paint: string;
+  fade: Animation | null;
+}
+
 /**
- * The line a robot drags behind itself while it moves. It follows the piece every frame
- * and fades out where the move ended, in the piece's own colour.
+ * The line each robot drags behind itself. Every finished move keeps its own stroke and
+ * fades over the length of the whole animation, so the first moves are faint by the end
+ * and the last one is still bright.
  */
 export class TrailCue {
-  private readonly line: SVGPathElement;
-  private points: Point[] = [];
-  private paint = "";
-  private fade: Animation | null = null;
+  private readonly segments: Segment[] = [];
+  private current: Segment | null = null;
+  private span = DEFAULT_SPAN;
 
-  constructor(layer: SVGSVGElement) {
-    this.line = document.createElementNS(SVG_NS, "path");
-    this.line.setAttribute("class", "hb-trail");
-    layer.append(this.line);
+  constructor(private readonly layer: SVGSVGElement) {}
+
+  /** How long one finished stroke takes to fade out — a third of the whole playback. */
+  setSpan(ms: number): void {
+    this.span = Math.max(600, Math.round(ms));
   }
 
   follow(at: Point, colour: string): void {
-    const jumped = !this.points.length || this.paint !== colour || farFrom(this.points.at(-1) as Point, at);
-    if (jumped) {
-      this.cancelFade();
-      this.points = [at];
-      this.paint = colour;
-      this.line.style.stroke = colour;
-      this.line.style.opacity = "1";
+    const last = this.current?.points.at(-1);
+    if (!this.current || this.current.paint !== colour || !last || farFrom(last, at)) {
+      this.seal();
+      this.current = { path: this.create(colour), points: [at], paint: colour, fade: null };
+      this.layer.append(this.current.path);
     } else {
-      this.points.push(at);
+      this.current.points.push(at);
     }
-    this.line.setAttribute("d", this.points.map((point, i) => `${i ? "L" : "M"}${point.x} ${point.y}`).join(" "));
+    this.current.path.setAttribute("d", pathData(this.current.points));
   }
 
-  /** Fades the finished line out; the next move cancels it and starts a fresh one. */
+  /** The move ended: its stroke starts fading while the next one draws beside it. */
   end(): void {
-    if (!this.points.length) return;
-    this.fade = this.line.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: "forwards" });
-    this.points = [];
+    this.seal();
   }
 
   hide(): void {
-    this.cancelFade();
-    this.points = [];
-    this.line.setAttribute("d", "");
+    for (const segment of this.segments) {
+      segment.fade?.cancel();
+      segment.path.remove();
+    }
+    this.segments.length = 0;
+    this.current = null;
   }
 
-  private cancelFade(): void {
-    this.fade?.cancel();
-    this.fade = null;
+  private create(colour: string): SVGPathElement {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("class", "hb-trail");
+    path.style.stroke = colour;
+    path.style.opacity = String(START_OPACITY);
+    return path;
   }
+
+  private seal(): void {
+    const segment = this.current;
+    this.current = null;
+    if (!segment) return;
+    segment.fade = segment.path.animate([{ opacity: START_OPACITY }, { opacity: 0 }], {
+      duration: Math.max(MIN_FADE, Math.round(this.span / 3)),
+      easing: "linear",
+      fill: "forwards",
+    });
+    this.segments.push(segment);
+    while (this.segments.length > MAX_SEGMENTS) this.segments.shift()?.path.remove();
+  }
+}
+
+function pathData(points: Point[]): string {
+  return points.map((point, i) => `${i ? "L" : "M"}${point.x} ${point.y}`).join(" ");
 }
 
 function farFrom(a: Point, b: Point): boolean {
