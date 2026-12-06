@@ -10,6 +10,7 @@ const checks = [
   { title: "Dead code · knip", command: "knip", args: [] },
   { title: "Types · tsc", command: "tsc", args: ["--noEmit", "-p", "tsconfig.json"] },
   { title: "Tests · vitest + coverage", command: "vitest", args: ["run", "--coverage"] },
+  { title: "Build · vite", command: "vite", args: ["build"] },
 ];
 
 if (includeMutation) checks.push({ title: "Mutation · stryker", command: "stryker", args: ["run"] });

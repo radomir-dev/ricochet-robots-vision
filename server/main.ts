@@ -5,19 +5,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { scanImage } from "./scan";
 import { solveBoard, type SolveRequest } from "./solve";
-import {
-  ROOT,
-  imageFile,
-  isImageName,
-  listQuarterPhotos,
-  listSamples,
-  quarterPhoto,
-  readNotes,
-  readShots,
-  saveUpload,
-  writeNote,
-  writeShots,
-} from "./store";
+import { ROOT, imageFile, isImageName, listSamples, readNotes, saveUpload, writeNote } from "./store";
 
 const PORT = Number(process.env.PORT ?? 5175);
 const MAX_JSON = 2_000_000;
@@ -40,19 +28,12 @@ interface Route {
 }
 
 const IMAGE_PREFIX = "/api/image/";
-const QUARTER_IMAGE_PREFIX = "/api/quarters/image/";
 
 const ROUTES: Route[] = [
   { path: "/api/samples", method: "GET", run: async (_req, res) => json(res, await listSamples()) },
   { path: "/api/notes", method: "GET", run: async (_req, res) => json(res, await readNotes()) },
   { path: "/api/notes", method: "POST", run: saveNote },
   { path: "/api/upload", method: "POST", run: upload },
-  {
-    path: "/api/quarters",
-    method: "GET",
-    run: async (_req, res) => json(res, { shots: await readShots(), files: await listQuarterPhotos() }),
-  },
-  { path: "/api/quarters", method: "POST", run: saveShots },
   { path: "/api/scan", method: "POST", run: scan },
   { path: "/api/solve", method: "POST", run: solve },
 ];
@@ -61,9 +42,6 @@ async function handle(req: Req, res: Res): Promise<void> {
   const url = new URL(req.url ?? "/", "http://localhost");
   const route = url.pathname;
 
-  if (route.startsWith(QUARTER_IMAGE_PREFIX)) {
-    return sendFile(quarterPhoto(decodeURIComponent(route.slice(QUARTER_IMAGE_PREFIX.length))), res);
-  }
   if (route.startsWith(IMAGE_PREFIX)) return sendImage(decodeURIComponent(route.slice(IMAGE_PREFIX.length)), res);
 
   const matched = ROUTES.find((entry) => entry.path === route && entry.method === req.method);
@@ -96,18 +74,6 @@ async function saveNote(
   const body = JSON.parse(await text(req, MAX_JSON)) as { file?: string; entry?: unknown };
   if (!body.file || !isImageName(body.file)) return fail(res, 400, "bad file");
   await writeNote(body.file, body.entry);
-  json(res, { saved: body.file });
-}
-
-async function saveShots(
-  req: import("node:http").IncomingMessage,
-  res: import("node:http").ServerResponse,
-): Promise<void> {
-  const body = JSON.parse(await text(req, MAX_JSON)) as Record<string, unknown> & { file?: string };
-  if (typeof body.file !== "string") return fail(res, 400, "bad shot");
-  const shots = await readShots();
-  shots[body.file] = body;
-  await writeShots(shots);
   json(res, { saved: body.file });
 }
 

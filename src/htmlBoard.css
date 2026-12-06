@@ -102,7 +102,7 @@
 .hb-wall::after {
   content: "";
   position: absolute;
-  background: var(--accent, #64748b);
+  background: var(--accent, transparent);
   border-radius: 1px;
 }
 
@@ -163,41 +163,6 @@
   box-shadow:
     inset 0 0 0 1px #0f172a,
     0 2px 8px rgb(0 0 0 / 45%);
-}
-
-.hb-centre-mark {
-  position: absolute;
-  width: 22%;
-  height: 22%;
-  box-sizing: border-box;
-}
-
-.hb-centre-mark.left {
-  left: 2%;
-  top: 2%;
-  border-left: 3px solid currentcolor;
-  border-top: 3px solid currentcolor;
-}
-
-.hb-centre-mark.top {
-  right: 2%;
-  top: 2%;
-  border-right: 3px solid currentcolor;
-  border-top: 3px solid currentcolor;
-}
-
-.hb-centre-mark.right {
-  right: 2%;
-  bottom: 2%;
-  border-right: 3px solid currentcolor;
-  border-bottom: 3px solid currentcolor;
-}
-
-.hb-centre-mark.bottom {
-  left: 2%;
-  bottom: 2%;
-  border-left: 3px solid currentcolor;
-  border-bottom: 3px solid currentcolor;
 }
 
 .hb-centre-symbol {

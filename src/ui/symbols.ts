@@ -125,12 +125,11 @@ function square(size: number, fill: string, rotate: boolean): string {
 
 function moon(colour: string): string {
   return [
-    `<mask id="crescent"><rect width="100" height="100" fill="#fff"/><circle cx="76.9" cy="50" r="19.1" fill="#000"/></mask>`,
     circle(50, 50, 36, WHITE, INK, 2),
-    circle(50, 50, 28.8, colour, INK, 1.6),
+    `<mask id="crescent"><circle cx="50" cy="50" r="27" fill="#fff"/><circle cx="61" cy="39" r="21" fill="#000"/></mask>`,
     `<g mask="url(#crescent)">`,
-    circle(49.4, 50, 24.5, INK, INK, 4),
-    circle(49.4, 50, 23.4, WHITE),
+    circle(50, 50, 27, colour),
+    circle(50, 50, 27, "none", INK, 2.6),
     `</g>`,
   ].join("");
 }
@@ -152,14 +151,16 @@ function planet(colour: string): string {
     return `${group}<ellipse cx="50" cy="50" rx="32" ry="7.5" fill="${WHITE}" stroke="${INK}" stroke-width="3"/></g>`;
   };
   return [
-    square(56, INK, true),
-    square(53.8, WHITE, true),
-    square(43.4, INK, true),
-    square(41.2, colour, true),
+    square(56, INK, false),
+    square(53.8, WHITE, false),
+    square(43.4, INK, false),
+    square(41.2, colour, false),
     `<clipPath id="ring-front"><rect x="0" y="50" width="100" height="50"/></clipPath>`,
+    `<g transform="rotate(-20 50 50)">`,
     ring(),
     circle(50, 50, 15, WHITE, INK, 1.8),
     ring("ring-front"),
+    `</g>`,
   ].join("");
 }
 
@@ -172,16 +173,70 @@ function sun(colour: string): string {
   );
 }
 
+const VORTEX_WHEEL = [
+  "#00c4ee",
+  "#2fb4d8",
+  "#ff2e00",
+  "#ff6a12",
+  "#ff9e00",
+  "#8a5a12",
+  "#d41a08",
+  "#6d4a1d",
+  "#22b53b",
+  "#3d8f45",
+  "#489eff",
+  "#00c4ee",
+];
+
+const VORTEX_CORE_WHEEL = [
+  "#ffe426",
+  "#ffc21a",
+  "#ffb800",
+  "#e39a0c",
+  "#ffdc1e",
+  "#c8860a",
+  "#f59f0a",
+  "#b06a06",
+  "#f2d61c",
+  "#d9b116",
+  "#ffc812",
+  "#ffe426",
+];
+
+function arcPath(radius: number, from: number, to: number): string {
+  const point = (deg: number): string => {
+    const rad = (deg * Math.PI) / 180;
+    return `${(50 + radius * Math.cos(rad)).toFixed(2)},${(50 + radius * Math.sin(rad)).toFixed(2)}`;
+  };
+  const large = Math.abs(to - from) > 180 ? 1 : 0;
+  return `M${point(from)}A${radius},${radius} 0 ${large} 1 ${point(to)}`;
+}
+
 function vortex(): string {
-  return [
-    circle(50, 50, 36, INK),
-    `<path d="M50,50 C55,28 78,22 86,44 A36,36 0 0,0 50,14 Z" fill="#e62e25"/>`,
-    `<path d="M50,50 C72,55 78,78 56,86 A36,36 0 0,0 86,50 Z" fill="#f5d019"/>`,
-    `<path d="M50,50 C45,72 22,78 14,56 A36,36 0 0,0 50,86 Z" fill="#69b832"/>`,
-    `<path d="M50,50 C28,45 22,22 44,14 A36,36 0 0,0 14,50 Z" fill="#1c75bc"/>`,
-    circle(50, 50, 12, INK),
-    circle(50, 50, 36, "none", INK, 2.4),
-  ].join("");
+  const segments = 12;
+  const rings = 9;
+  const parts: string[] = [
+    `<defs>`,
+    `<radialGradient id="vortex-hole"><stop offset="0%" stop-color="#000"/><stop offset="55%" stop-color="#000"/><stop offset="66%" stop-color="#2a0803"/><stop offset="78%" stop-color="#ffc40c" stop-opacity="0.25"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>`,
+    `<radialGradient id="vortex-gloss" cx="36%" cy="16%" r="80%"><stop offset="0%" stop-color="#fff" stop-opacity="0.28"/><stop offset="45%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.35"/></radialGradient>`,
+    `</defs>`,
+    circle(50, 50, 37, "#0a0b0e"),
+  ];
+  for (let ring = 0; ring < rings; ring += 1) {
+    const radius = 35 - ring * 3.1;
+    const core = ring >= 5;
+    const wheel = core ? VORTEX_CORE_WHEEL : VORTEX_WHEEL;
+    const width = Math.max(2.5, radius * 0.42);
+    for (let segment = 0; segment < segments; segment += 1) {
+      const from = ((segment * 360) / segments + ring * 26) % 360;
+      parts.push(
+        `<path d="${arcPath(radius, from, from + 30 + 4)}" fill="none" stroke="${wheel[(segment + ring * 3) % wheel.length]}" stroke-width="${width.toFixed(2)}"/>`,
+      );
+    }
+  }
+  parts.push(circle(50, 50, 20, "url(#vortex-hole)"), circle(50, 50, 37, "url(#vortex-gloss)"));
+  parts.push(circle(50, 50, 13, "#050505"), circle(50, 50, 37, "none", INK, 2.4));
+  return parts.join("");
 }
 
 const TARGET_TO_SYMBOL: Record<string, Shape> = {

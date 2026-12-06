@@ -5,8 +5,11 @@ import { ROBOT_COLORS_CSS } from "./boardPreview";
 import type { RobotSurface } from "./solutionPlayer";
 import { symbolDataUrl } from "./symbols";
 import type { GridLines } from "../cv/grid";
+import { horizontalJoints, verticalJoints, wallExtent } from "./wallGeometry";
 
 type Robots = Board["robots"];
+
+const WALL_PLATE = "#5b6169";
 
 interface TargetMark {
   cell: { x: number; y: number };
@@ -307,31 +310,40 @@ export class HtmlBoard implements RobotSurface {
     const layer = this.layer(this.layers.walls);
     if (!layer || !this.board) return;
     layer.replaceChildren();
-    const horizontal = (x: number, row: number): HTMLElement => {
-      const bar = document.createElement("div");
-      bar.className = "hb-wall hb-wall-h";
-      bar.style.left = `${this.axis(x, true)}%`;
-      bar.style.top = `${this.axis(row, false)}%`;
-      bar.style.width = `${this.axis(x + 1, true) - this.axis(x, true)}%`;
-      bar.style.setProperty("--accent", this.accentAt(x, row > 0 ? row - 1 : row));
+    const board = this.board;
+    const bordersCentre = (x: number, y: number, horizontal: boolean): boolean =>
+      horizontal ? y >= 7 && y <= 9 && x >= 7 && x <= 8 : x >= 7 && x <= 9 && y >= 7 && y <= 8;
+    const accent = (bar: HTMLElement, x: number, y: number, horizontal: boolean): HTMLElement => {
+      if (bordersCentre(x, y, horizontal)) {
+        bar.style.setProperty("--accent", this.accentAt(Math.min(x, 8), Math.min(y, 8)));
+      }
       return bar;
     };
+
     for (let row = 0; row <= SIZE; row++) {
       for (let x = 0; x < SIZE; x++) {
-        if (!(this.board.hWalls[row] & (1 << x))) continue;
-        layer.append(horizontal(x, row));
+        if (!(board.hWalls[row] & (1 << x))) continue;
+        const joints = horizontalJoints(board, x, row);
+        const span = wallExtent(this.axis(x, true), this.axis(x + 1, true), joints.start, joints.end);
+        const bar = document.createElement("div");
+        bar.className = "hb-wall hb-wall-h";
+        bar.style.left = `${span.start}%`;
+        bar.style.top = `${this.axis(row, false)}%`;
+        bar.style.width = `${span.end - span.start}%`;
+        layer.append(accent(bar, x, row, true));
       }
     }
     for (let col = 0; col <= SIZE; col++) {
       for (let y = 0; y < SIZE; y++) {
-        if (!(this.board.vWalls[col] & (1 << y))) continue;
+        if (!(board.vWalls[col] & (1 << y))) continue;
+        const joints = verticalJoints(board, col, y);
+        const span = wallExtent(this.axis(y, false), this.axis(y + 1, false), joints.start, joints.end);
         const bar = document.createElement("div");
         bar.className = "hb-wall hb-wall-v";
         bar.style.left = `${this.axis(col, true)}%`;
-        bar.style.top = `${this.axis(y, false)}%`;
-        bar.style.height = `${this.axis(y + 1, false) - this.axis(y, false)}%`;
-        bar.style.setProperty("--accent", this.accentAt(col > 0 ? col - 1 : col, y));
-        layer.append(bar);
+        bar.style.top = `${span.start}%`;
+        bar.style.height = `${span.end - span.start}%`;
+        layer.append(accent(bar, col, y, false));
       }
     }
     layer.classList.toggle("hidden", this.showPhoto);
@@ -339,7 +351,7 @@ export class HtmlBoard implements RobotSurface {
 
   private accentAt(x: number, y: number): string {
     const quarter = this.quarterOf(x, y);
-    return quarter ? ROBOT_COLORS_CSS[quarter as RobotColor] : "#64748b";
+    return quarter ? ROBOT_COLORS_CSS[quarter as RobotColor] : WALL_PLATE;
   }
 
   private renderMirrors(): void {
@@ -373,13 +385,6 @@ export class HtmlBoard implements RobotSurface {
     block.style.top = `${rect.top}%`;
     block.style.width = `${right - rect.left}%`;
     block.style.height = `${bottom - rect.top}%`;
-    for (const [index, slot] of ["left", "top", "right", "bottom"].entries()) {
-      const marker = document.createElement("span");
-      marker.className = `hb-centre-mark ${slot}`;
-      const colour = this.quarters?.[index]?.color;
-      if (colour) marker.style.background = ROBOT_COLORS_CSS[colour];
-      block.append(marker);
-    }
     if (this.symbol) {
       const img = document.createElement("img");
       img.className = "hb-centre-symbol";

@@ -6,8 +6,6 @@ export const ROOT = process.cwd();
 const SAMPLE_DIR = path.join(ROOT, "samples/board-games");
 const CUSTOM_DIR = path.join(ROOT, "samples/custom");
 const NOTES_FILE = path.join(ROOT, "review-notes.json");
-const SHOTS_FILE = path.join(ROOT, "quarter-shots.json");
-const QUARTER_DIR = process.env.QUARTER_DIR || path.join(process.env.HOME ?? "", "Pictures/ricochet-quarters/aligned");
 
 export interface Sample {
   file: string;
@@ -78,29 +76,4 @@ export async function writeNote(file: string, entry: unknown): Promise<void> {
   const notes = await readNotes();
   notes[file] = entry;
   await writeFile(NOTES_FILE, JSON.stringify(notes, null, 2) + "\n");
-}
-
-export async function readShots(): Promise<Record<string, unknown>> {
-  try {
-    return JSON.parse(await readFile(SHOTS_FILE, "utf8")) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
-
-export async function writeShots(shots: Record<string, unknown>): Promise<void> {
-  await writeFile(SHOTS_FILE, JSON.stringify(shots, null, 2) + "\n");
-}
-
-export function quarterPhoto(name: string): string {
-  if (!isImageName(name)) throw new Error("bad image name");
-  return path.join(QUARTER_DIR, name);
-}
-
-export async function listQuarterPhotos(): Promise<string[]> {
-  try {
-    return (await readdir(QUARTER_DIR)).filter(isImageName).toSorted();
-  } catch {
-    return [];
-  }
 }

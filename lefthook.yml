@@ -9,3 +9,10 @@ pre-commit:
       glob: "*.{ts,tsx,js,mjs,cjs,json,css,html}"
       run: npx oxfmt {staged_files}
       stage_fixed: true
+    - name: vitest related
+      glob: "*.{ts,tsx,js,mjs}"
+      run: npx vitest related --run --passWithNoTests {staged_files}
+pre-push:
+  jobs:
+    - name: tsc
+      run: npx tsc --noEmit
