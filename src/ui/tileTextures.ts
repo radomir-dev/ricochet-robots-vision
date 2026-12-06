@@ -135,13 +135,13 @@ export interface WallArtOptions {
 export function drawWallArt(
   ctx: CanvasRenderingContext2D,
   board: Board,
-  cell: number,
+  cellSize: number,
   options: WallArtOptions = {},
 ): void {
   const { grid, skipCenterCross = true, accent } = options;
-  const thickness = Math.max(3, cell * 0.16);
-  const gx = (index: number): number => grid?.xs[index] ?? index * cell;
-  const gy = (index: number): number => grid?.ys[index] ?? index * cell;
+  const thickness = Math.max(3, cellSize * 0.16);
+  const gx = (index: number): number => grid?.xs[index] ?? index * cellSize;
+  const gy = (index: number): number => grid?.ys[index] ?? index * cellSize;
   const horizontal = wallTexture("h");
   const vertical = wallTexture("v");
 
