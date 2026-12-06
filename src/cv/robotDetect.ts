@@ -2,7 +2,7 @@ import { ROBOT_COLORS, SIZE, type Board, type RobotColor } from "../solver/board
 import { rgbToHsv } from "./colorSpace";
 
 const ROBOT_SHARE = 0.26;
-const MIN_BLACK_SHARE = 0.4;
+const MIN_BLACK_SHARE = 0.2;
 const BLACK_COLOUR_LIMIT = 0.06;
 
 interface Candidate {
@@ -185,6 +185,7 @@ function tallyCells(image: ImageData, box: Box, inner: Box, boost: number): Tall
       if (colour) counts[colour]++;
       if (!inside(x, y, inner)) continue;
       innerTotal++;
+      innerSum += v;
       if (colour) innerColour++;
     }
   }
@@ -214,7 +215,9 @@ function sample(image: ImageData, x: number, y: number): { h: number; s: number;
 }
 
 function classify(h: number, s: number, v: number): RobotColor | null {
-  if (s <= 0.3 || v <= 0.2) return null;
+  if (s <= 0.3) return null;
+  // A navy piece on a bright board sits below the value floor the lit pieces need.
+  if (v <= 0.2 && !(s > 0.5 && v > 0.08)) return null;
   if (h >= 335 || h < 24) return "red";
   if (h < 60) return "yellow";
   if (h < 170) return "green";

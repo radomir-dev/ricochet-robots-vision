@@ -29,7 +29,8 @@ interface Rectangle {
 
 export async function scanImage(imagePath: string, corners?: Point[] | null): Promise<ScanResult> {
   const source = await decode(imagePath);
-  const quad = chooseQuad(corners, source);
+  const autoCorners = detectBoardCorners(source);
+  const quad = chooseQuad(corners, autoCorners, source);
   const warped = warp(source, quad, WORK_SIZE);
   const rough = parseBoardWithQuarters(warped);
   const even = rectify(warped, rough.grid);
@@ -59,6 +60,7 @@ export async function scanImage(imagePath: string, corners?: Point[] | null): Pr
     link: solved.link,
     solution: solved.solution,
     corners: quad.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })),
+    autoCorners: autoCorners?.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })) ?? null,
     board: {
       hWalls: Array.from(parsed.board.hWalls),
       vWalls: Array.from(parsed.board.vWalls),
@@ -76,6 +78,7 @@ export async function scanImage(imagePath: string, corners?: Point[] | null): Pr
 
 export interface ScanResult {
   corners: Rectangle[];
+  autoCorners: Rectangle[] | null;
   board: { hWalls: number[]; vWalls: number[]; robots: Record<string, Rectangle | null> };
   quarters: Array<{ id: string; color: string }>;
   centerSymbol: unknown;
@@ -102,9 +105,9 @@ function targetColour(symbol: CenterSymbol | null): RobotColor | "any" {
   return symbol.color === "vortex" ? "any" : symbol.color;
 }
 
-function chooseQuad(corners: Point[] | null | undefined, source: ImageData): Point[] {
+function chooseQuad(corners: Point[] | null | undefined, auto: Point[] | null, source: ImageData): Point[] {
   if (corners?.length === 4) return corners;
-  return detectBoardCorners(source) ?? inset(source.width, source.height);
+  return auto ?? inset(source.width, source.height);
 }
 
 async function decode(imagePath: string): Promise<ImageData> {

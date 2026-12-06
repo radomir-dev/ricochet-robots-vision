@@ -24,7 +24,11 @@ let newCells = 0;
 for (const { dir, file } of files) {
   const entry = notes[file];
   if (!entry?.robots) continue;
-  const { data, info } = await sharp(path.join(dir, file)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(path.join(dir, file))
+    .rotate()
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
   const image = {
     width: info.width,
     height: info.height,
@@ -45,12 +49,12 @@ for (const { dir, file } of files) {
     newCells += 1;
     if (!got) {
       newWrong += 1;
-      console.log(`${colour} missing, want ${want.x},${want.y}`);
+      console.log(`${file}: ${colour} missing, want ${want.x},${want.y}`);
       continue;
     }
     if (got.x !== want.x || got.y !== want.y) newWrong += 1;
     const dy = got.y - want.y;
-    if (dy !== 0 || got.x !== want.x) console.log(`ERR ${colour} dy=${dy} dx=${got.x - want.x}`);
+    if (dy !== 0 || got.x !== want.x) console.log(`${file}: ERR ${colour} dy=${dy} dx=${got.x - want.x}`);
   }
 }
 

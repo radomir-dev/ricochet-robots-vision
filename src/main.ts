@@ -11,6 +11,7 @@ import "./styles.css";
 
 interface Scan {
   corners: Point[];
+  autoCorners: Point[] | null;
   board: { hWalls: number[]; vWalls: number[]; robots: Board["robots"] };
   quarters: Array<{ id: string; color: string }>;
   centerSymbol: (CenterSymbol & { cell: Cell }) | null;

@@ -26,6 +26,7 @@ interface Note {
   remove?: boolean;
   verified?: boolean;
   corners: Point[] | null;
+  autoCorners?: Point[] | null;
   robots?: Board["robots"] | null;
   detected?: { corners: Point[] | null; robots: Board["robots"] | null } | null;
   center?: CenterOverride | null;
@@ -39,6 +40,7 @@ interface Target {
 
 interface Scan {
   corners: Point[];
+  autoCorners: Point[] | null;
   board: { hWalls: number[]; vWalls: number[]; robots: Board["robots"] };
   quarters: Array<{ id: string; color: string }>;
   centerSymbol: (CenterSymbol & { cell: Cell }) | null;
@@ -103,9 +105,12 @@ const htmlBoard = new HtmlBoard(
 const player = new SolutionPlayer(
   playback,
   {
-    setRobotsOnly: (next) => {
+    setRobotsOnly: (next, syncPlacks = true) => {
       robots = next;
-      htmlBoard.setRobotsOnly(next);
+      htmlBoard.setRobotsOnly(next, syncPlacks);
+    },
+    setPlacks: (placks) => {
+      htmlBoard.setPlacks(placks);
     },
     setMoving: (moving) => {
       htmlBoard.setMoving(moving);
@@ -470,6 +475,7 @@ async function save(): Promise<void> {
     remove: removeInput.checked,
     verified: verifiedInput.checked,
     corners: picker ? picker.corners.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })) : null,
+    autoCorners: scan?.autoCorners ?? null,
     robots: detectedRobots && !sameRobots(robots, detectedRobots) ? { ...robots } : null,
     center: centerOverride,
     detected: {
