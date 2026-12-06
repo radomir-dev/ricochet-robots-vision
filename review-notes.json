@@ -6192,28 +6192,7 @@
         "y": 2553
       }
     ],
-    "robots": {
-      "red": {
-        "x": 13,
-        "y": 15
-      },
-      "yellow": {
-        "x": 1,
-        "y": 3
-      },
-      "green": {
-        "x": 4,
-        "y": 0
-      },
-      "blue": {
-        "x": 14,
-        "y": 15
-      },
-      "black": {
-        "x": 11,
-        "y": 15
-      }
-    },
+    "robots": null,
     "center": null,
     "detected": {
       "corners": [
@@ -6808,28 +6787,7 @@
         "y": 3264
       }
     ],
-    "robots": {
-      "red": {
-        "x": 9,
-        "y": 2
-      },
-      "yellow": {
-        "x": 6,
-        "y": 4
-      },
-      "green": {
-        "x": 15,
-        "y": 0
-      },
-      "blue": {
-        "x": 9,
-        "y": 13
-      },
-      "black": {
-        "x": 12,
-        "y": 11
-      }
-    },
+    "robots": null,
     "center": {
       "colour": "any",
       "shape": "vortex"

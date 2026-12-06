@@ -81,6 +81,7 @@ const recoverSkip = required<HTMLButtonElement>("#recover-skip");
 const recoverReload = required<HTMLButtonElement>("#recover-reload");
 const symbolPopup = required<HTMLDivElement>("#symbol-popup");
 const symbolGrid = required<HTMLDivElement>("#symbol-grid");
+const resetRobots = required<HTMLButtonElement>("#reset-robots");
 const prevState = required<HTMLSpanElement>("#prev-state");
 const nextState = required<HTMLSpanElement>("#next-state");
 
@@ -92,6 +93,7 @@ const robotPicker = new RobotPicker(
     player.stop();
     robots = picked;
     robotPicker.setRobotsOnly(picked);
+    updateResetState();
     void resolve();
     scheduleSave();
   },
@@ -165,6 +167,8 @@ function show(index: number): void {
   nextButton.disabled = current === samples.length - 1;
   coordsInput.checked = false;
   robotPicker.setShowCoords(false);
+  detectedRobots = null;
+  updateResetState();
   removeInput.checked = entry?.remove ?? false;
   verifiedInput.checked = entry?.verified ?? false;
   document.body.classList.toggle("marked-remove", removeInput.checked);
@@ -289,6 +293,7 @@ async function rescan(corners?: Point[] | null): Promise<void> {
     robots = { ...result.board.robots };
     const saved = notes[samples[current].file]?.robots;
     if (saved) robots = { ...saved };
+    updateResetState();
     await paint();
   } catch (error) {
     recognizedLabel.textContent = `Recognition failed: ${String(error)}`;
@@ -754,6 +759,21 @@ cameraShot.addEventListener("click", () => {
     0.92,
   );
   stopCamera();
+});
+
+function updateResetState(): void {
+  resetRobots.disabled = !detectedRobots || sameRobots(robots, detectedRobots);
+}
+
+resetRobots.addEventListener("click", () => {
+  if (!detectedRobots) return;
+  player.stop();
+  robots = { ...detectedRobots };
+  robotPicker.setRobotsOnly(robots);
+  unverify();
+  updateResetState();
+  void resolve();
+  scheduleSave();
 });
 
 function syncTarget(): void {
