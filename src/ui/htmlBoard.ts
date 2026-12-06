@@ -20,7 +20,7 @@ const LARGER_TARGETS = new Set(["circle", "moon", "square", "planet"]);
 
 function targetScale(shape: string | undefined): number {
   const key = shape ?? "";
-  if (key === "vortex") return 1;
+  if (key === "vortex") return 0.85;
   return LARGER_TARGETS.has(key) ? 0.82 : TARGET_SCALE;
 }
 
@@ -583,7 +583,8 @@ export class HtmlBoard implements RobotSurface {
       const colour = mark.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[mark.colour];
       const img = document.createElement("img");
       img.className = "hb-target";
-      img.src = symbolDataUrl(mark.shape, colour, mark.rotation ?? 0);
+      // The vortex is a round print, so its rim feathers out instead of ending in a tile edge.
+      img.src = symbolDataUrl(mark.shape, colour, mark.rotation ?? 0, mark.shape !== "vortex");
       img.alt = "";
       img.style.left = `${rect.left + rect.width / 2}%`;
       img.style.top = `${rect.top + rect.height / 2}%`;

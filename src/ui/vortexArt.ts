@@ -87,14 +87,22 @@ function feather(ctx: CanvasRenderingContext2D, square: boolean): void {
   const inset = SIZE * 0.035;
   const centre = SIZE / 2;
   maskCtx.fillStyle = "#fff";
-  maskCtx.beginPath();
-  if (square) maskCtx.roundRect(inset, inset, SIZE - 2 * inset, SIZE - 2 * inset, SIZE * 0.06);
-  else maskCtx.arc(centre, centre, centre - inset, 0, Math.PI * 2);
-  maskCtx.fill();
+  if (square) {
+    maskCtx.beginPath();
+    maskCtx.roundRect(inset, inset, SIZE - 2 * inset, SIZE - 2 * inset, SIZE * 0.06);
+    maskCtx.fill();
+  } else {
+    const rim = maskCtx.createRadialGradient(centre, centre, SIZE * 0.34, centre, centre, centre);
+    rim.addColorStop(0, "#fff");
+    rim.addColorStop(0.55, "#fff");
+    rim.addColorStop(1, "rgba(255, 255, 255, 0)");
+    maskCtx.fillStyle = rim;
+    maskCtx.fillRect(0, 0, SIZE, SIZE);
+  }
 
   ctx.save();
   ctx.globalCompositeOperation = "destination-in";
-  ctx.filter = `blur(${Math.round(SIZE * 0.014)}px)`;
+  if (square) ctx.filter = `blur(${Math.round(SIZE * 0.014)}px)`;
   ctx.drawImage(mask, 0, 0);
   ctx.restore();
 }
