@@ -5,6 +5,7 @@ import type { Quarter } from "./cv/quarters";
 import { CornerPicker } from "./ui/cornerPicker";
 import { RobotPicker } from "./ui/robotPicker";
 import { SolutionPlayer, type Solution } from "./ui/solutionPlayer";
+import { useCheckbox, useLocalStorage } from "./ui/userPrefs";
 import "./styles.css";
 
 interface Scan {
@@ -179,8 +180,6 @@ toBoardButton.addEventListener("click", async () => {
     scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })),
     true,
   );
-  showPhoto.checked = false;
-  robotPicker.setShowPhoto(false);
   photoStep.hidden = true;
   boardStep.hidden = false;
   hint.textContent = "Drag a robot to fix it, then play the route.";
@@ -205,8 +204,11 @@ redoButton.addEventListener("click", () => {
   scan = null;
 });
 
-showPhoto.addEventListener("change", () => {
-  robotPicker.setShowPhoto(showPhoto.checked);
+const showPhotoPref = useLocalStorage("show-photo", () => !window.matchMedia("(max-width: 900px)").matches);
+useCheckbox(showPhoto, showPhotoPref);
+robotPicker.setShowPhoto(showPhotoPref.get());
+showPhotoPref.subscribe((value) => {
+  robotPicker.setShowPhoto(value);
 });
 
 function onRobotMoved(): void {

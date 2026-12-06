@@ -7,6 +7,7 @@ import type { Quarter } from "./cv/quarters";
 import { locateTarget, type BoardTarget } from "./cv/shareLink";
 import type { TargetShape } from "./cv/quarterTargets";
 import { ROBOT_COLORS_CSS, robotCount } from "./ui/boardPreview";
+import { useCheckbox, useLocalStorage } from "./ui/userPrefs";
 import { CornerPicker } from "./ui/cornerPicker";
 import { RobotPicker } from "./ui/robotPicker";
 import { SolutionPlayer, type Solution } from "./ui/solutionPlayer";
@@ -144,10 +145,6 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
 }
 
 async function boot(): Promise<void> {
-  if (window.matchMedia("(max-width: 900px)").matches) {
-    showPhoto.checked = false;
-    robotPicker.setShowPhoto(false);
-  }
   [samples, notes] = await Promise.all([api<Sample[]>("/api/samples"), api<Record<string, Note>>("/api/notes")]);
   const requested = Number.parseInt(new URLSearchParams(location.search).get("sample") ?? "1", 10);
   show(Number.isFinite(requested) ? requested - 1 : 0);
@@ -167,8 +164,8 @@ function show(index: number): void {
   history.replaceState(null, "", url);
   prevButton.disabled = current === 0;
   nextButton.disabled = current === samples.length - 1;
-  coordsInput.checked = false;
-  robotPicker.setShowCoords(false);
+  coordsInput.checked = coordsPref.get();
+  robotPicker.setShowCoords(coordsPref.get());
   detectedRobots = null;
   updateResetState();
   removeInput.checked = entry?.remove ?? false;
@@ -901,8 +898,14 @@ removeInput.addEventListener("change", () => {
 });
 
 verifiedInput.addEventListener("change", () => scheduleSave());
-showPhoto.addEventListener("change", () => robotPicker.setShowPhoto(showPhoto.checked));
-coordsInput.addEventListener("change", () => robotPicker.setShowCoords(coordsInput.checked));
+const showPhotoPref = useLocalStorage("show-photo", () => !window.matchMedia("(max-width: 900px)").matches);
+const coordsPref = useLocalStorage("coords", false);
+useCheckbox(showPhoto, showPhotoPref);
+useCheckbox(coordsInput, coordsPref);
+robotPicker.setShowPhoto(showPhotoPref.get());
+robotPicker.setShowCoords(coordsPref.get());
+showPhotoPref.subscribe((value) => robotPicker.setShowPhoto(value));
+coordsPref.subscribe((value) => robotPicker.setShowCoords(value));
 prevButton.addEventListener("click", () => void go(-1));
 nextButton.addEventListener("click", () => void go(1));
 
