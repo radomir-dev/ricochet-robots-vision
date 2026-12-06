@@ -5,36 +5,59 @@ const ROBOT_SHARE = 0.26;
 const MIN_BLACK_SHARE = 0.4;
 const BLACK_COLOUR_LIMIT = 0.06;
 
+interface Candidate {
+  x: number;
+  y: number;
+  share: number;
+}
+
 export function findRobots(image: ImageData): Board["robots"] {
   const cell = image.width / SIZE;
   const robots: Board["robots"] = { red: null, yellow: null, green: null, blue: null, black: null };
-  const best: Partial<Record<RobotColor, number>> = {};
-  let blackShare = 0;
+  const candidates: Record<RobotColor, Candidate[]> = { red: [], yellow: [], green: [], blue: [], black: [] };
 
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       if (isCenterCell(x, y)) continue;
       const stats = cellStats(image, x * cell, (x + 1) * cell, y * cell, (y + 1) * cell);
 
-      for (const color of ROBOT_COLORS) {
-        if (color === "black") continue;
-        const share = stats.shares[color];
-        if (share < ROBOT_SHARE || (best[color] ?? 0) >= share) continue;
-        best[color] = share;
-        robots[color] = { x, y };
+      for (const colour of ROBOT_COLORS) {
+        if (colour === "black") continue;
+        const share = stats.shares[colour];
+        if (share >= ROBOT_SHARE) candidates[colour].push({ x, y, share });
       }
 
-      if (
-        stats.innerDark >= MIN_BLACK_SHARE &&
-        stats.innerColour <= BLACK_COLOUR_LIMIT &&
-        stats.innerDark > blackShare
-      ) {
-        blackShare = stats.innerDark;
-        robots.black = { x, y };
+      if (stats.innerDark >= MIN_BLACK_SHARE && stats.innerColour <= BLACK_COLOUR_LIMIT) {
+        candidates.black.push({ x, y, share: stats.innerDark });
       }
     }
   }
+
+  for (const colour of ROBOT_COLORS) robots[colour] = standingCell(candidates[colour]);
   return robots;
+}
+
+/**
+ * A robot seen at an angle covers its own cell and the one behind it, and the
+ * silhouette is bigger up the board. When two filled cells stack vertically in
+ * the same column, the lower one holds the feet, so it wins; otherwise the
+ * strongest cell is the robot.
+ */
+function standingCell(list: Candidate[]): { x: number; y: number } | null {
+  if (!list.length) return null;
+  const byKey = new Map(list.map((candidate) => [`${candidate.x},${candidate.y}`, candidate]));
+
+  let best = list.reduce((a, b) => (b.share > a.share ? b : a));
+  const walked = new Set<string>();
+  while (true) {
+    const key = `${best.x},${best.y}`;
+    if (walked.has(key)) break;
+    walked.add(key);
+    const below = byKey.get(`${best.x},${best.y + 1}`);
+    if (!below || below.share < best.share * 0.5) break;
+    best = below;
+  }
+  return { x: best.x, y: best.y };
 }
 
 function isCenterCell(x: number, y: number): boolean {
