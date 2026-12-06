@@ -5,11 +5,16 @@ import { quadrantSlot } from "../cv/quarters";
 import { ROBOT_COLORS_CSS } from "./boardPreview";
 import type { RobotSurface } from "./solutionPlayer";
 import { symbolDataUrl } from "./symbols";
+import { robotPlateDataUrl } from "./robotPlate";
+import { robotTokenDataUrl } from "./robotToken";
 import { horizontalJoints, keepsCentreAccent, verticalJoints, wallExtent } from "./wallGeometry";
 
 type Robots = Board["robots"];
 
 const WALL_PLATE = "#5b6169";
+
+const PLACK_SCALE = 0.9;
+const ROBOT_SCALE = 0.52;
 
 const RIM = 4;
 
@@ -46,6 +51,8 @@ function imageUrl(image: ImageData): string {
  */
 export class HtmlBoard implements RobotSurface {
   private robots: Robots = { red: null, yellow: null, black: null, green: null, blue: null };
+  private placks: Robots = { red: null, yellow: null, black: null, green: null, blue: null };
+  private plackTokens = new Map<RobotColor, HTMLElement>();
   private board: Board | null = null;
   private symbol: CenterSymbol | null = null;
   private quarters: readonly Quarter[] | null = null;
@@ -70,6 +77,7 @@ export class HtmlBoard implements RobotSurface {
     frame: "hb-frame",
     coords: "hb-coords",
     mirrors: "hb-mirrors",
+    placks: "hb-placks",
     robots: "hb-robots",
   };
 
@@ -95,6 +103,7 @@ export class HtmlBoard implements RobotSurface {
     this.symbol = symbol ?? null;
     this.quarters = quarters ?? null;
     this.robots = { ...board.robots };
+    this.placks = { ...board.robots };
     this.assignParking();
     this.root.style.aspectRatio = `${image.width} / ${image.height}`;
     this.build(imageUrl(image));
@@ -115,6 +124,8 @@ export class HtmlBoard implements RobotSurface {
 
   reset(): void {
     this.robots = { red: null, yellow: null, black: null, green: null, blue: null };
+    this.placks = { red: null, yellow: null, black: null, green: null, blue: null };
+    this.plackTokens.clear();
     this.parked = {} as Record<RobotColor, Cell>;
     this.board = null;
     this.field = null;
@@ -177,6 +188,7 @@ export class HtmlBoard implements RobotSurface {
   place(colour: RobotColor, cell: Cell): boolean {
     if (isCellTaken(this.robots, colour, cell)) return false;
     this.robots[colour] = cell;
+    this.placks[colour] = cell;
     this.assignParking();
     this.render();
     return true;
@@ -184,6 +196,7 @@ export class HtmlBoard implements RobotSurface {
 
   remove(colour: RobotColor): void {
     this.robots[colour] = null;
+    this.placks[colour] = null;
     this.assignParking();
     this.render();
   }
@@ -241,6 +254,7 @@ export class HtmlBoard implements RobotSurface {
       this.layers.centres,
       this.layers.targets,
       this.layers.frame,
+      this.layers.placks,
       this.layers.robots,
     ]) {
       layer(name, `hb-layer ${name}`);
@@ -265,6 +279,7 @@ export class HtmlBoard implements RobotSurface {
     this.renderTargets();
     this.renderFrame();
     this.renderCoords();
+    this.renderPlacks();
     this.renderRobots();
   }
 
@@ -469,6 +484,48 @@ export class HtmlBoard implements RobotSurface {
     }
   }
 
+  private renderPlacks(): void {
+    const layer = this.layer(this.layers.placks);
+    if (!layer) return;
+    for (const colour of ROBOT_COLORS) {
+      const cell = this.placks[colour];
+      if (!cell) {
+        this.plackTokens.get(colour)?.remove();
+        this.plackTokens.delete(colour);
+        continue;
+      }
+      const plate = this.ensurePlack(colour);
+      if (plate) this.positionPlack(plate, cell);
+    }
+  }
+
+  private ensurePlack(colour: RobotColor): HTMLElement | null {
+    const existing = this.plackTokens.get(colour);
+    if (existing) return existing;
+    const layer = this.layer(this.layers.placks);
+    if (!layer) return null;
+    const plate = document.createElement("img");
+    plate.className = "hb-plack";
+    plate.dataset.colour = colour;
+    plate.draggable = false;
+    plate.alt = "";
+    plate.src = robotPlateDataUrl(ROBOT_COLORS_CSS[colour]);
+    layer.append(plate);
+    this.plackTokens.set(colour, plate);
+    return plate;
+  }
+
+  private positionPlack(plate: HTMLElement, cell: Cell): void {
+    const rect = this.cellRect(cell);
+    const left = rect.left + rect.width / 2;
+    const top = rect.top + rect.height / 2;
+    const px = ((this.field?.clientWidth ?? this.root.clientWidth) / SIZE) * PLACK_SCALE;
+    plate.style.left = `${left}%`;
+    plate.style.top = `${top}%`;
+    plate.style.width = `${px}px`;
+    plate.style.height = `${px}px`;
+  }
+
   private renderRobots(): void {
     const layer = this.layer(this.layers.robots);
     if (!layer) return;
@@ -478,10 +535,12 @@ export class HtmlBoard implements RobotSurface {
       if (!placed && !this.showParked) continue;
       const position = placed ?? this.parked[colour];
       if (!position) continue;
-      const token = document.createElement("div");
+      const token = document.createElement("img");
       token.className = `hb-robot${placed ? "" : " parked"}`;
       token.dataset.colour = colour;
-      token.style.setProperty("--robot", ROBOT_COLORS_CSS[colour]);
+      token.draggable = false;
+      token.alt = "";
+      token.src = robotTokenDataUrl(ROBOT_COLORS_CSS[colour]);
       this.positionRobot(token, colour, position);
       layer.append(token);
     }
@@ -494,7 +553,7 @@ export class HtmlBoard implements RobotSurface {
     const t = moving ? moving.t : 0;
     const left = from.left + from.width / 2 + (to.left + to.width / 2 - (from.left + from.width / 2)) * t;
     const top = from.top + from.height / 2 + (to.top + to.height / 2 - (from.top + from.height / 2)) * t;
-    const px = ((this.field?.clientWidth ?? this.root.clientWidth) / SIZE) * 0.64;
+    const px = ((this.field?.clientWidth ?? this.root.clientWidth) / SIZE) * ROBOT_SCALE;
     token.style.left = `${left}%`;
     token.style.top = `${top}%`;
     token.style.width = `${px}px`;
@@ -502,21 +561,29 @@ export class HtmlBoard implements RobotSurface {
   }
 
   private onDown(event: PointerEvent): void {
-    const token = (event.target as HTMLElement).closest<HTMLElement>(".hb-robot");
-    if (!token) {
+    const target = (event.target as HTMLElement).closest<HTMLElement>(".hb-robot, .hb-plack");
+    const robot = target?.dataset.colour
+      ? this.root.querySelector<HTMLElement>(`.hb-robot[data-colour="${target.dataset.colour}"]`)
+      : null;
+    if (!target || !robot) {
       this.centreDown = this.centreCellAt(event.clientX, event.clientY);
       return;
     }
     this.centreDown = false;
-    const colour = token.dataset.colour as RobotColor;
+    const colour = target.dataset.colour as RobotColor;
     const parked = this.robots[colour] === null;
     const start = this.robots[colour] ?? this.parked[colour] ?? null;
     if (!start) return;
     this.robots[colour] = start;
-    this.drag = { colour, from: start, moved: false, token, parked };
+    if (!parked) {
+      this.placks[colour] = start;
+      const plate = this.plackTokens.get(colour);
+      if (plate) this.positionPlack(plate, start);
+    }
+    this.drag = { colour, from: start, moved: false, token: robot, parked };
     this.onPickUp?.();
     try {
-      token.setPointerCapture(event.pointerId);
+      robot.setPointerCapture(event.pointerId);
     } catch {
       // A pointer that already ended, or a synthetic event, cannot be captured.
     }
@@ -526,12 +593,16 @@ export class HtmlBoard implements RobotSurface {
     if (!this.drag) return;
     const cell = this.cellFromClient(event.clientX, event.clientY);
     if (!cell) return;
+    const { colour } = this.drag;
     this.drag.moved = true;
-    this.robots[this.drag.colour] = cell;
+    this.robots[colour] = cell;
+    this.placks[colour] = cell;
+    const plate = this.ensurePlack(colour);
+    if (plate) this.positionPlack(plate, cell);
     // Move the captured element itself; replacing it would drop the pointer.
     const moving = this.moving;
     this.moving = null;
-    this.positionRobot(this.drag.token, this.drag.colour, cell);
+    this.positionRobot(this.drag.token, colour, cell);
     this.moving = moving;
   }
 
@@ -553,7 +624,11 @@ export class HtmlBoard implements RobotSurface {
     const { colour, moved, parked } = this.drag;
     this.drag = null;
     if (moved) this.onDrag();
-    else if (parked) this.robots[colour] = null;
+    else if (parked) {
+      this.robots[colour] = null;
+      this.placks[colour] = null;
+    }
+    this.renderPlacks();
     this.renderRobots();
   }
 }

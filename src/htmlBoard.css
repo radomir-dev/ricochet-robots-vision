@@ -54,8 +54,6 @@
 
 .hb-cell {
   --stripe-angle: 45deg;
-  --shade: rgb(0 0 0 / 34%);
-  --sheen: rgb(255 255 255 / 95%);
   position: absolute;
   box-sizing: border-box;
   border: 1px solid #6b6c65;
@@ -112,26 +110,10 @@
   --stripe-angle: -45deg;
 }
 
-.hb-cell::before {
-  content: "";
-  position: absolute;
-  inset: 13.5%;
-  box-sizing: border-box;
-  border: 2px solid transparent;
-  pointer-events: none;
-}
-
 .hb-cell[data-light="lt"] {
   box-shadow:
     inset -1px -1px 0 rgb(255 255 255 / 40%),
     inset 1px 1px 0 rgb(0 0 0 / 28%);
-}
-
-.hb-cell[data-light="lt"]::before {
-  border-bottom-color: var(--sheen);
-  border-right-color: var(--sheen);
-  border-top-color: var(--shade);
-  border-left-color: var(--shade);
 }
 
 .hb-cell[data-light="rt"] {
@@ -140,37 +122,16 @@
     inset -1px 1px 0 rgb(0 0 0 / 28%);
 }
 
-.hb-cell[data-light="rt"]::before {
-  border-bottom-color: var(--sheen);
-  border-left-color: var(--sheen);
-  border-top-color: var(--shade);
-  border-right-color: var(--shade);
-}
-
 .hb-cell[data-light="lb"] {
   box-shadow:
     inset -1px 1px 0 rgb(255 255 255 / 40%),
     inset 1px -1px 0 rgb(0 0 0 / 28%);
 }
 
-.hb-cell[data-light="lb"]::before {
-  border-top-color: var(--sheen);
-  border-right-color: var(--sheen);
-  border-bottom-color: var(--shade);
-  border-left-color: var(--shade);
-}
-
 .hb-cell[data-light="rb"] {
   box-shadow:
     inset 1px 1px 0 rgb(255 255 255 / 40%),
     inset -1px -1px 0 rgb(0 0 0 / 28%);
-}
-
-.hb-cell[data-light="rb"]::before {
-  border-top-color: var(--sheen);
-  border-left-color: var(--sheen);
-  border-bottom-color: var(--shade);
-  border-right-color: var(--shade);
 }
 
 .hb-wall {
@@ -344,21 +305,24 @@
   transform: translate(-50%, -50%);
 }
 
+.hb-plack {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: grab;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 40%));
+}
+
 .hb-robot {
   position: absolute;
   transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: var(--robot);
-  box-shadow:
-    0 0 0 2px #f8fafc,
-    0 2px 4px rgb(0 0 0 / 45%);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 50%));
   pointer-events: auto;
   cursor: grab;
 }
 
 .hb-robot.parked {
   opacity: 0.6;
-  border: 2px dashed #64748b;
   animation: hb-blink 1.4s ease-in-out infinite;
 }
 
@@ -374,14 +338,10 @@
 
 @keyframes hb-flash {
   0% {
-    box-shadow:
-      0 0 0 0 rgb(255 255 255 / 95%),
-      0 0 0 2px #f8fafc;
+    filter: drop-shadow(0 0 0 rgb(255 255 255 / 95%));
   }
   100% {
-    box-shadow:
-      0 0 0 18px rgb(255 255 255 / 0%),
-      0 0 0 2px #f8fafc;
+    filter: drop-shadow(0 0 14px rgb(255 255 255 / 0%));
   }
 }
 
