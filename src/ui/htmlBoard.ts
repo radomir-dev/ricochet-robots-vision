@@ -206,6 +206,7 @@ export class HtmlBoard implements RobotSurface {
     const layer = this.attentionLayer;
     if (!layer || reduceMotion()) return Promise.resolve();
     const run = ++this.attentionRun;
+    for (const running of layer.getAnimations({ subtree: true })) running.cancel();
     const { points } = arc(from, to);
     const head = points[0];
     const paint = ROBOT_COLORS_CSS[colour];
@@ -237,19 +238,19 @@ export class HtmlBoard implements RobotSurface {
       fill: "forwards",
     });
     return travel.finished.then(
-      () => this.fadeAttention(layer, run),
-      () => Promise.resolve(),
+      () => this.fadeAttention(layer, [trail, dot], run),
+      () => undefined,
     );
   }
 
-  private fadeAttention(layer: SVGSVGElement, run: number): Promise<void> {
-    const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: "forwards" });
-    return fade.finished.then(
-      () => {
-        if (run === this.attentionRun) layer.replaceChildren();
-      },
-      () => undefined,
+  /** The trail fades out as a whole, so the layer itself stays fully opaque. */
+  private fadeAttention(layer: SVGSVGElement, parts: SVGElement[], run: number): Promise<void> {
+    const fades = parts.map((part) =>
+      part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: "forwards" }),
     );
+    return Promise.all(fades.map((fade) => fade.finished.catch(() => undefined))).then(() => {
+      if (run === this.attentionRun) layer.replaceChildren();
+    });
   }
 
   setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void {
