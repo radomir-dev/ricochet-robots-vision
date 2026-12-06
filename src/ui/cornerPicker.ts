@@ -2,12 +2,19 @@ import type { Point } from "../cv/homography";
 
 const MAX_ZOOM = 8;
 
+interface View {
+  w: number;
+  h: number;
+}
+
 export class CornerPicker {
   readonly corners: Point[];
   private drag = -1;
   private zoom = 1;
   private offset = { x: 0, y: 0 };
   private pan: { x: number; y: number } | null = null;
+  private readonly pointers = new Map<number, { x: number; y: number }>();
+  private pinch: { distance: number; zoom: number; anchor: Point } | null = null;
   private readonly listeners = new AbortController();
   private readonly imageWidth: number;
   private readonly imageHeight: number;
@@ -22,19 +29,17 @@ export class CornerPicker {
     this.imageHeight = Math.max(1, image.naturalHeight);
     // The element must keep the photo's aspect, or pointer positions no longer map onto the image.
     canvas.style.setProperty("--photo-ratio", String(this.imageWidth / this.imageHeight));
-    // The element reuses the previous sample's bitmap, so start from this photo's size.
     canvas.width = this.imageWidth;
     canvas.height = this.imageHeight;
     this.corners = corners.map((corner) => ({ ...corner }));
-    this.resize();
 
     const { signal } = this.listeners;
     canvas.addEventListener("wheel", (event) => this.onWheel(event), { signal, passive: false });
     canvas.addEventListener("pointerdown", (event) => this.onDown(event), { signal });
     canvas.addEventListener("pointermove", (event) => this.onMove(event), { signal });
-    canvas.addEventListener("pointerup", () => this.onUp(), { signal });
-    canvas.addEventListener("pointercancel", () => this.onUp(), { signal });
-    window.addEventListener("resize", () => this.remap(), { signal });
+    canvas.addEventListener("pointerup", (event) => this.onUp(event), { signal });
+    canvas.addEventListener("pointercancel", (event) => this.onUp(event), { signal });
+    window.addEventListener("resize", () => this.resize(), { signal });
     this.render();
   }
 
@@ -57,14 +62,8 @@ export class CornerPicker {
     return ctx.getImageData(0, 0, buffer.width, buffer.height);
   }
 
-  /** The part of the photo on screen, in photo pixels; it takes the element's aspect. */
-  private view(): { w: number; h: number } {
-    const aspect = this.canvas.width / Math.max(1, this.canvas.height);
-    let w = this.imageWidth / this.zoom;
-    let h = this.imageHeight / this.zoom;
-    if (aspect >= w / h) w = h * aspect;
-    else h = w / aspect;
-    return { w: Math.min(w, this.imageWidth), h: Math.min(h, this.imageHeight) };
+  private view(): View {
+    return { w: this.imageWidth / this.zoom, h: this.imageHeight / this.zoom };
   }
 
   private clampOffset(offset: { x: number; y: number }): { x: number; y: number } {
@@ -84,14 +83,14 @@ export class CornerPicker {
       this.canvas.width = width;
       this.canvas.height = height;
     }
+    this.render();
   }
 
-  /** The element changes size when zooming, so the bitmap and the offset follow it. */
-  private remap(): void {
-    this.canvas.classList.toggle("zoomed", this.zoom > 1);
-    this.resize();
-    this.offset = this.clampOffset(this.offset);
-    this.render();
+  /** Keeps the photo point under a screen fraction where it is, whatever the new zoom. */
+  private anchorZoom(zoom: number, fx: number, fy: number, anchor: Point): void {
+    this.zoom = clamp(zoom, 1, MAX_ZOOM);
+    const { w, h } = this.view();
+    this.offset = this.clampOffset({ x: anchor.x - fx * w, y: anchor.y - fy * h });
   }
 
   private onWheel(event: WheelEvent): void {
@@ -99,22 +98,26 @@ export class CornerPicker {
     event.preventDefault();
 
     const rect = this.canvas.getBoundingClientRect();
-    const before = this.view();
-    const fx = (event.clientX - rect.left) / rect.width;
-    const fy = (event.clientY - rect.top) / rect.height;
-    const anchor = { x: this.offset.x + fx * before.w, y: this.offset.y + fy * before.h };
-    this.zoom = clamp(this.zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2), 1, MAX_ZOOM);
-
-    this.canvas.classList.toggle("zoomed", this.zoom > 1);
-    this.resize();
-    const after = this.view();
-    this.offset = this.clampOffset({ x: anchor.x - fx * after.w, y: anchor.y - fy * after.h });
+    const fx = (event.clientX - rect.left) / Math.max(1, rect.width);
+    const fy = (event.clientY - rect.top) / Math.max(1, rect.height);
+    const { w, h } = this.view();
+    const anchor = { x: this.offset.x + fx * w, y: this.offset.y + fy * h };
+    this.anchorZoom(this.zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2), fx, fy, anchor);
     this.render();
   }
 
   private onDown(event: PointerEvent): void {
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    this.capture(event);
+
+    if (this.pointers.size === 2) {
+      this.startPinch();
+      return;
+    }
+    if (this.pointers.size > 2) return;
+
     const point = this.toImage(event);
-    const radius = this.hitRadius();
+    const radius = this.hitRadius(event.pointerType === "touch");
     let nearest = -1;
     let best = radius;
     this.corners.forEach((corner, index) => {
@@ -128,17 +131,32 @@ export class CornerPicker {
 
     this.drag = nearest;
     this.pan = nearest < 0 && this.zoom > 1 ? { x: event.clientX, y: event.clientY } : null;
-    if (nearest >= 0 || this.pan) {
-      // A synthetic pointer has nothing to capture, and the browser throws instead of ignoring it.
-      try {
-        this.canvas.setPointerCapture(event.pointerId);
-      } catch {
-        // The gesture still works through the element's own pointer events.
-      }
-    }
+  }
+
+  private startPinch(): void {
+    const [a, b] = [...this.pointers.values()];
+    if (!a || !b) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const centre = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const { w, h } = this.view();
+    const fx = (centre.x - rect.left) / Math.max(1, rect.width);
+    const fy = (centre.y - rect.top) / Math.max(1, rect.height);
+    this.pinch = {
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      zoom: this.zoom,
+      anchor: { x: this.offset.x + fx * w, y: this.offset.y + fy * h },
+    };
+    this.drag = -1;
+    this.pan = null;
   }
 
   private onMove(event: PointerEvent): void {
+    if (this.pointers.has(event.pointerId)) this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (this.pinch) {
+      this.movePinch();
+      return;
+    }
     if (this.pan) {
       const rect = this.canvas.getBoundingClientRect();
       const { w } = this.view();
@@ -159,9 +177,33 @@ export class CornerPicker {
     this.onChange?.();
   }
 
-  private onUp(): void {
-    this.drag = -1;
-    this.pan = null;
+  private movePinch(): void {
+    const [a, b] = [...this.pointers.values()];
+    if (!a || !b || !this.pinch) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const centre = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const fx = (centre.x - rect.left) / Math.max(1, rect.width);
+    const fy = (centre.y - rect.top) / Math.max(1, rect.height);
+    const distance = Math.hypot(a.x - b.x, a.y - b.y);
+    this.anchorZoom(this.pinch.zoom * (distance / this.pinch.distance), fx, fy, this.pinch.anchor);
+    this.render();
+  }
+
+  private onUp(event: PointerEvent): void {
+    this.pointers.delete(event.pointerId);
+    if (this.pointers.size < 2) this.pinch = null;
+    if (this.pointers.size === 0) {
+      this.drag = -1;
+      this.pan = null;
+    }
+  }
+
+  private capture(event: PointerEvent): void {
+    try {
+      this.canvas.setPointerCapture(event.pointerId);
+    } catch {
+      // A synthetic or already ended pointer has nothing to capture.
+    }
   }
 
   private toImage(event: PointerEvent): Point {
@@ -179,9 +221,9 @@ export class CornerPicker {
     };
   }
 
-  private hitRadius(): number {
+  private hitRadius(coarse: boolean): number {
     const { w, h } = this.view();
-    return Math.min(w, h) * 0.04;
+    return Math.min(w, h) * (coarse ? 0.07 : 0.04);
   }
 
   render(): void {
@@ -232,5 +274,5 @@ export class CornerPicker {
 }
 
 function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), Math.max(min, max));
+  return Math.min(Math.max(value, min), max);
 }
