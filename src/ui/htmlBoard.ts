@@ -114,9 +114,11 @@ export class HtmlBoard implements RobotSurface {
 
   setRobotsOnly(robots: Robots): void {
     this.robots = { ...robots };
+    this.placks = { ...robots };
     this.assignParking();
     // A rebuild mid-drag replaces the captured element and freezes the token.
     if (this.drag) return;
+    this.renderPlacks();
     this.renderRobots();
   }
 
