@@ -112,7 +112,10 @@
         "y": 11
       }
     },
-    "center": null,
+    "center": {
+      "colour": "blue",
+      "shape": "square"
+    },
     "detected": {
       "corners": [
         {

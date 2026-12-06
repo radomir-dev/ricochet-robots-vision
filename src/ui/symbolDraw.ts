@@ -103,13 +103,32 @@ function drawSymbolGlyph(
     ctx.fillStyle = outline;
     ctx.fill();
   } else {
-    drawPolygon(ctx, cx, cy, r * 0.66, 4, 0);
+    const half = r * 0.82;
+    ctx.beginPath();
+    ctx.rect(cx - half, cy - half, half * 2, half * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const ball = r * 0.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.04, ball, 0, Math.PI * 2);
+    ctx.fillStyle = lighten(colour);
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
-    ctx.ellipse(cx, cy, r * 0.68, r * 0.22, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy - r * 0.04, ball * 1.5, ball * 0.42, -0.35, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(1, r * 0.09);
     ctx.stroke();
   }
+}
+
+function lighten(hex: string, amount = 0.45): string {
+  const value = Number.parseInt(hex.replace("#", ""), 16);
+  const mix = (channel: number): number => Math.round(channel + (255 - channel) * amount);
+  const r = mix((value >> 16) & 255);
+  const g = mix((value >> 8) & 255);
+  const b = mix(value & 255);
+  return `rgb(${r} ${g} ${b})`;
 }
 
 const TARGET_SYMBOL: Record<string, CenterSymbol["shape"]> = {
