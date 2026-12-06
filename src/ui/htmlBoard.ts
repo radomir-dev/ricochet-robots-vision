@@ -14,7 +14,7 @@ type Robots = Board["robots"];
 const WALL_PLATE = "#5b6169";
 
 const PLACK_SCALE = 0.9;
-const ROBOT_SCALE = 0.52;
+const ROBOT_SCALE = 0.94;
 
 const RIM = 4;
 
