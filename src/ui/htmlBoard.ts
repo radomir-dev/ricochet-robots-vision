@@ -288,7 +288,7 @@ export class HtmlBoard implements RobotSurface {
   private moveHand(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void {
     const hand = this.hand;
     if (!hand) return;
-    if (moving) {
+    if (moving?.from && moving.to) {
       const at = cellCentre(moving.from);
       const end = cellCentre(moving.to);
       hand.place({ x: at.x + (end.x - at.x) * moving.t, y: at.y + (end.y - at.y) * moving.t });

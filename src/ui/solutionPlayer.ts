@@ -211,7 +211,8 @@ export class SolutionPlayer {
       const started = performance.now();
       const frame = (now: number): void => {
         if (token !== this.token) return done();
-        const progress = Math.min(1, (now - started) / duration);
+        // A frame timestamp can predate the start, so the low end needs clamping too.
+        const progress = Math.min(1, Math.max(0, (now - started) / duration));
         const position = progress * segments;
         const segment = Math.min(segments - 1, Math.floor(position));
         this.surface.setRobotsOnly(before, false);
