@@ -6,7 +6,7 @@ import type { Point } from "./cv/homography";
 import type { Quarter } from "./cv/quarters";
 import { locateTarget, type BoardTarget } from "./cv/shareLink";
 import type { TargetShape } from "./cv/quarterTargets";
-import { robotCount } from "./ui/boardPreview";
+import { ROBOT_COLORS_CSS, robotCount } from "./ui/boardPreview";
 import { CornerPicker } from "./ui/cornerPicker";
 import { RobotPicker } from "./ui/robotPicker";
 import { SolutionPlayer, type Solution } from "./ui/solutionPlayer";
@@ -82,6 +82,7 @@ const recoverReload = required<HTMLButtonElement>("#recover-reload");
 const symbolPopup = required<HTMLDivElement>("#symbol-popup");
 const symbolGrid = required<HTMLDivElement>("#symbol-grid");
 const resetRobots = required<HTMLButtonElement>("#reset-robots");
+const robotTray = required<HTMLDivElement>("#robot-tray");
 const prevState = required<HTMLSpanElement>("#prev-state");
 const nextState = required<HTMLSpanElement>("#next-state");
 
@@ -93,6 +94,7 @@ const robotPicker = new RobotPicker(
     player.stop();
     robots = picked;
     robotPicker.setRobotsOnly(picked);
+    renderTray();
     updateResetState();
     void resolve();
     scheduleSave();
@@ -185,6 +187,8 @@ function show(index: number): void {
   solverAnchor.classList.add("absent");
   scan = null;
   robots = emptyRobots();
+  armedColour = null;
+  renderTray();
   setSolving(true);
 
   const token = ++loadToken;
@@ -332,6 +336,7 @@ async function paint(): Promise<void> {
   setSolving(false);
   boardCover.hidden = true;
   hideRecovery();
+  renderTray();
   warmAround();
 }
 
@@ -589,6 +594,7 @@ function buildSymbolGrid(): void {
 }
 
 buildSymbolGrid();
+robotPicker.setShowParked(false);
 
 document.addEventListener("pointerdown", (event) => {
   if (symbolPopup.hidden) return;
@@ -761,6 +767,91 @@ cameraShot.addEventListener("click", () => {
   stopCamera();
 });
 
+const ROBOT_LABELS: Record<RobotColor, string> = {
+  red: "red",
+  yellow: "yellow",
+  green: "green",
+  blue: "blue",
+  black: "black",
+};
+
+let armedColour: RobotColor | null = null;
+
+function commitRobots(): void {
+  unverify();
+  updateResetState();
+  void resolve();
+  scheduleSave();
+}
+
+function dropRobot(colour: RobotColor, event: PointerEvent): void {
+  const cell = robotPicker.cellFromClient(event.clientX, event.clientY);
+  if (!cell || !robotPicker.place(colour, cell)) return;
+  armedColour = null;
+  robots = robotPicker.getRobots();
+  renderTray();
+  commitRobots();
+}
+
+function renderTray(): void {
+  robotTray.textContent = "";
+  for (const colour of ["black", "red", "green", "yellow", "blue"] as RobotColor[]) {
+    const placed = robots[colour] !== null;
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `robot-chip ${placed ? "placed" : "missing"}`;
+    if (armedColour === colour) chip.classList.add("armed");
+    chip.title = placed ? "Click to remove, drag to move" : "Drag onto the board, or click then click a cell";
+
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    dot.style.background = ROBOT_COLORS_CSS[colour];
+    chip.append(dot, document.createTextNode(ROBOT_LABELS[colour]));
+
+    chip.addEventListener("click", () => {
+      if (placed) {
+        robotPicker.remove(colour);
+        robots = robotPicker.getRobots();
+        armedColour = null;
+        renderTray();
+        commitRobots();
+        return;
+      }
+      armedColour = armedColour === colour ? null : colour;
+      renderTray();
+    });
+
+    chip.addEventListener("pointerdown", (event) => {
+      if (placed || event.button !== 0) return;
+      try {
+        chip.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic events have no capture handle; the drag still works.
+      }
+      const move = (moveEvent: PointerEvent): void => {
+        if (robotPicker.cellFromClient(moveEvent.clientX, moveEvent.clientY)) chip.classList.add("armed");
+        else chip.classList.remove("armed");
+      };
+      const up = (upEvent: PointerEvent): void => {
+        chip.removeEventListener("pointermove", move);
+        chip.removeEventListener("pointerup", up);
+        dropRobot(colour, upEvent);
+      };
+      chip.addEventListener("pointermove", move);
+      chip.addEventListener("pointerup", up);
+    });
+
+    robotTray.append(chip);
+  }
+}
+
+flatCanvas.addEventListener("click", (event) => {
+  if (!armedColour) return;
+  const colour = armedColour;
+  armedColour = null;
+  dropRobot(colour, event);
+});
+
 function updateResetState(): void {
   resetRobots.disabled = !detectedRobots || sameRobots(robots, detectedRobots);
 }
@@ -770,10 +861,8 @@ resetRobots.addEventListener("click", () => {
   player.stop();
   robots = { ...detectedRobots };
   robotPicker.setRobotsOnly(robots);
-  unverify();
-  updateResetState();
-  void resolve();
-  scheduleSave();
+  renderTray();
+  commitRobots();
 });
 
 function syncTarget(): void {

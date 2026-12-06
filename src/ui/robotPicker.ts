@@ -24,6 +24,7 @@ export class RobotPicker {
   private pulseTimer: number | null = null;
   private quarters: readonly Quarter[] | null = null;
   private showPhoto = true;
+  private showParked = true;
   private image: ImageData | null = null;
   private drag: RobotColor | null = null;
   private downCell: Cell | null = null;
@@ -56,6 +57,34 @@ export class RobotPicker {
 
   setCenterSymbol(symbol: CenterSymbol | null): void {
     this.symbol = symbol;
+    this.render();
+  }
+
+  cellFromClient(clientX: number, clientY: number): Cell | null {
+    const rect = this.canvas.getBoundingClientRect();
+    const x = (clientX - rect.left) / rect.width;
+    const y = (clientY - rect.top) / rect.height;
+    if (x < 0 || y < 0 || x >= 1 || y >= 1) return null;
+    const cell = { x: Math.floor(x * SIZE), y: Math.floor(y * SIZE) };
+    if ((cell.x === 7 || cell.x === 8) && (cell.y === 7 || cell.y === 8)) return null;
+    if (isCellTaken(this.robots, null, cell)) return null;
+    return cell;
+  }
+
+  place(colour: RobotColor, cell: Cell): boolean {
+    if (isCellTaken(this.robots, colour, cell)) return false;
+    this.robots[colour] = cell;
+    this.render();
+    return true;
+  }
+
+  remove(colour: RobotColor): void {
+    this.robots[colour] = null;
+    this.render();
+  }
+
+  setShowParked(show: boolean): void {
+    this.showParked = show;
     this.render();
   }
 
@@ -236,6 +265,7 @@ export class RobotPicker {
 
     for (const color of ROBOT_COLORS) {
       const placed = this.robots[color];
+      if (!placed && !this.showParked) continue;
       const position = placed ?? this.parked[color];
       if (!position) continue;
       const moving = this.moving && this.moving.colour === color ? this.moving : null;
@@ -321,7 +351,7 @@ export class RobotPicker {
     let best = cell * 0.9;
 
     for (const color of ROBOT_COLORS) {
-      const position = this.robots[color] ?? this.parked[color];
+      const position = this.robots[color] ?? (this.showParked ? this.parked[color] : null);
       if (!position) continue;
       const center = this.cellCenter(position);
       const distance = Math.hypot(center.x - point.x, center.y - point.y);

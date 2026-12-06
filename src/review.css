@@ -137,6 +137,54 @@ main.review {
   min-height: 0;
 }
 
+.robot-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.robot-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #0b1017;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.robot-chip .dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 30%);
+}
+
+.robot-chip.placed .dot {
+  opacity: 0.9;
+}
+
+.robot-chip.missing {
+  border-style: dashed;
+  animation: chip-pulse 1.4s ease-in-out infinite;
+}
+
+.robot-chip.armed {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgb(56 189 248 / 35%);
+}
+
+@keyframes chip-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
 .symbol-popup {
   position: fixed;
   z-index: 20;
