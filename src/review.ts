@@ -1,6 +1,6 @@
 import "./styles.css";
 import "./review.css";
-import type { Board, Cell, RobotColor, TargetColor } from "./solver/boardState";
+import { isCellTaken, type Board, type Cell, type RobotColor, type TargetColor } from "./solver/boardState";
 import type { CenterSymbol } from "./cv/centerSymbol";
 import type { Point } from "./cv/homography";
 import type { Quarter } from "./cv/quarters";
@@ -9,7 +9,9 @@ import type { TargetShape } from "./cv/quarterTargets";
 import { ROBOT_COLORS_CSS, robotCount } from "./ui/boardPreview";
 import { useCheckbox, useLocalStorage } from "./ui/userPrefs";
 import { CornerPicker } from "./ui/cornerPicker";
+import { HtmlBoard } from "./ui/htmlBoard";
 import { RobotPicker } from "./ui/robotPicker";
+import "./htmlBoard.css";
 import { SolutionPlayer, type Solution } from "./ui/solutionPlayer";
 
 interface Sample {
@@ -87,19 +89,11 @@ const robotTray = required<HTMLDivElement>("#robot-tray");
 const prevState = required<HTMLSpanElement>("#prev-state");
 const nextState = required<HTMLSpanElement>("#next-state");
 
+const htmlBoardRoot = required<HTMLDivElement>("#flat-html");
+
 const robotPicker = new RobotPicker(
   flatCanvas,
-  () => {
-    unverify();
-    const picked = robotPicker.getRobots();
-    player.stop();
-    robots = picked;
-    robotPicker.setRobotsOnly(picked);
-    renderTray();
-    updateResetState();
-    void resolve();
-    scheduleSave();
-  },
+  () => dragBoard(robotPicker),
   () => {
     player.stop();
     robotPicker.setRobotsOnly(robots);
@@ -107,7 +101,43 @@ const robotPicker = new RobotPicker(
   () => openSymbolPopup(),
 );
 
-const player = new SolutionPlayer(playback, robotPicker, () => robots);
+const htmlBoard = new HtmlBoard(
+  htmlBoardRoot,
+  () => dragBoard(htmlBoard),
+  () => {
+    player.stop();
+    htmlBoard.setRobotsOnly(robots);
+  },
+);
+
+type BoardView = RobotPicker | HtmlBoard;
+const boards: BoardView[] = [robotPicker, htmlBoard];
+
+const player = new SolutionPlayer(
+  playback,
+  {
+    setRobotsOnly: (next) => {
+      robots = next;
+      for (const board of boards) board.setRobotsOnly(next);
+    },
+    setMoving: (moving) => {
+      for (const board of boards) board.setMoving(moving);
+    },
+  },
+  () => robots,
+);
+
+function dragBoard(source: BoardView): void {
+  unverify();
+  const picked = source.getRobots();
+  player.stop();
+  robots = picked;
+  for (const board of boards) board.setRobotsOnly(picked);
+  renderTray();
+  updateResetState();
+  void resolve();
+  scheduleSave();
+}
 
 let samples: Sample[] = [];
 let notes: Record<string, Note> = {};
@@ -165,7 +195,7 @@ function show(index: number): void {
   prevButton.disabled = current === 0;
   nextButton.disabled = current === samples.length - 1;
   coordsInput.checked = coordsPref.get();
-  robotPicker.setShowCoords(coordsPref.get());
+  for (const view of boards) view.setShowCoords(coordsPref.get());
   detectedRobots = null;
   updateResetState();
   removeInput.checked = entry?.remove ?? false;
@@ -313,8 +343,10 @@ async function paint(): Promise<void> {
   };
   const image = await warpedImage(scan.warped);
   const symbol = overrideSymbol(scan.centerSymbol);
-  robotPicker.setRobots(image, board, scan.grid, symbol, scan.quarters as unknown as Quarter[]);
-  robotPicker.setMirrors(scan.mirrors);
+  for (const view of boards) {
+    view.setRobots(image, board, scan.grid, symbol, scan.quarters as unknown as Quarter[]);
+    view.setMirrors(scan.mirrors);
+  }
   syncTarget();
 
   const labels = scan.quarters.map((q) => q.id).join(" · ");
@@ -781,10 +813,23 @@ function commitRobots(): void {
 }
 
 function dropRobot(colour: RobotColor, event: PointerEvent): void {
-  const cell = robotPicker.cellFromClient(event.clientX, event.clientY);
-  if (!cell || !robotPicker.place(colour, cell)) return;
+  const cell = activeBoard().cellFromClient(event.clientX, event.clientY);
+  if (!cell || isCellTaken(robots, colour, cell)) return;
+  placeRobot(colour, cell);
+}
+
+function placeRobot(colour: RobotColor, cell: Cell): void {
   armedColour = null;
-  robots = robotPicker.getRobots();
+  robots = { ...robots, [colour]: cell };
+  for (const view of boards) view.setRobotsOnly(robots);
+  renderTray();
+  commitRobots();
+}
+
+function removeRobot(colour: RobotColor): void {
+  armedColour = null;
+  robots = { ...robots, [colour]: null };
+  for (const view of boards) view.setRobotsOnly(robots);
   renderTray();
   commitRobots();
 }
@@ -808,7 +853,7 @@ function renderTray(): void {
 
     chip.addEventListener("click", () => {
       if (placed) {
-        robotPicker.highlight(colour);
+        for (const view of boards) view.highlight(colour);
         return;
       }
       armedColour = armedColour === colour ? null : colour;
@@ -818,11 +863,7 @@ function renderTray(): void {
     chip.addEventListener("contextmenu", (event) => {
       if (!placed) return;
       event.preventDefault();
-      robotPicker.remove(colour);
-      robots = robotPicker.getRobots();
-      armedColour = null;
-      renderTray();
-      commitRobots();
+      removeRobot(colour);
     });
 
     chip.addEventListener("pointerdown", (event) => {
@@ -833,7 +874,7 @@ function renderTray(): void {
         // Synthetic events have no capture handle; the drag still works.
       }
       const move = (moveEvent: PointerEvent): void => {
-        if (robotPicker.cellFromClient(moveEvent.clientX, moveEvent.clientY)) chip.classList.add("armed");
+        if (activeBoard().cellFromClient(moveEvent.clientX, moveEvent.clientY)) chip.classList.add("armed");
         else chip.classList.remove("armed");
       };
       const up = (upEvent: PointerEvent): void => {
@@ -848,6 +889,13 @@ function renderTray(): void {
     robotTray.append(chip);
   }
 }
+
+htmlBoardRoot.addEventListener("click", (event) => {
+  if (!armedColour) return;
+  const colour = armedColour;
+  armedColour = null;
+  dropRobot(colour, event);
+});
 
 flatCanvas.addEventListener("click", (event) => {
   if (!armedColour) return;
@@ -864,22 +912,22 @@ resetRobots.addEventListener("click", () => {
   if (!detectedRobots) return;
   player.stop();
   robots = { ...detectedRobots };
-  robotPicker.setRobotsOnly(robots);
+  for (const view of boards) view.setRobotsOnly(robots);
   renderTray();
   commitRobots();
 });
 
 function syncTarget(): void {
   if (!scan) return;
-  robotPicker.setTargets(
-    scan.targets.map((target) => ({
-      ...target,
-      shape: target.label === "vortex" ? "vortex" : target.label.split(" ")[1],
-    })),
-    true,
-  );
+  const marks = scan.targets.map((target) => ({
+    ...target,
+    shape: target.label === "vortex" ? "vortex" : target.label.split(" ")[1],
+  }));
   const target = targetFor(scan, centerOverride);
-  robotPicker.setTarget(target?.cell ?? null, target?.colour ?? "any");
+  for (const view of boards) {
+    view.setTargets(marks, true);
+    view.setTarget(target?.cell ?? null, target?.colour ?? "any");
+  }
 }
 
 function insetCorners(width: number, height: number): Point[] {
@@ -902,10 +950,31 @@ const showPhotoPref = useLocalStorage("show-photo", () => !window.matchMedia("(m
 const coordsPref = useLocalStorage("coords", false);
 useCheckbox(showPhoto, showPhotoPref);
 useCheckbox(coordsInput, coordsPref);
-robotPicker.setShowPhoto(showPhotoPref.get());
-robotPicker.setShowCoords(coordsPref.get());
-showPhotoPref.subscribe((value) => robotPicker.setShowPhoto(value));
-coordsPref.subscribe((value) => robotPicker.setShowCoords(value));
+for (const view of boards) {
+  view.setShowPhoto(showPhotoPref.get());
+  view.setShowCoords(coordsPref.get());
+}
+showPhotoPref.subscribe((value) => {
+  for (const view of boards) view.setShowPhoto(value);
+});
+coordsPref.subscribe((value) => {
+  for (const view of boards) view.setShowCoords(value);
+});
+
+const useHtmlPref = useLocalStorage("use-html", false);
+const useHtml = required<HTMLInputElement>("#use-html");
+useCheckbox(useHtml, useHtmlPref);
+
+function applyBoardMode(): void {
+  htmlBoardRoot.hidden = !useHtmlPref.get();
+}
+
+useHtmlPref.subscribe(applyBoardMode);
+applyBoardMode();
+
+function activeBoard(): BoardView {
+  return useHtmlPref.get() ? htmlBoard : robotPicker;
+}
 prevButton.addEventListener("click", () => void go(-1));
 nextButton.addEventListener("click", () => void go(1));
 

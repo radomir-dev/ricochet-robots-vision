@@ -1,0 +1,525 @@
+import { ROBOT_COLORS, SIZE, isCellTaken, type Board, type Cell, type RobotColor } from "../solver/boardState";
+import type { CenterSymbol } from "../cv/centerSymbol";
+import type { Quarter } from "../cv/quarters";
+import { ROBOT_COLORS_CSS } from "./boardPreview";
+import type { RobotSurface } from "./solutionPlayer";
+import { drawTargetSymbol } from "./symbolDraw";
+import type { GridLines } from "./wallDraw";
+
+type Robots = Board["robots"];
+
+interface TargetMark {
+  cell: { x: number; y: number };
+  colour: RobotColor | "any";
+  shape?: string;
+  rotation?: number;
+}
+
+const SVG_CACHE = new Map<string, string>();
+
+function symbolUrl(shape: string | undefined, colour: string, rotation: number): string {
+  const key = `${shape}|${colour}|${rotation}`;
+  const cached = SVG_CACHE.get(key);
+  if (cached) return cached;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.translate(64, 64);
+    ctx.rotate((rotation * Math.PI) / 180);
+    drawTargetSymbol(ctx, 0, 0, 60, shape, colour);
+  }
+  const url = canvas.toDataURL();
+  SVG_CACHE.set(key, url);
+  return url;
+}
+
+function imageUrl(image: ImageData): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  canvas.getContext("2d")?.putImageData(image, 0, 0);
+  return canvas.toDataURL("image/jpeg", 0.8);
+}
+
+/**
+ * The board as DOM: a cell grid, walls, targets and robots as elements, so the
+ * look can come from CSS and a robot is dragged by dragging its element.
+ */
+export class HtmlBoard implements RobotSurface {
+  private robots: Robots = { red: null, yellow: null, black: null, green: null, blue: null };
+  private board: Board | null = null;
+  private grid: GridLines | null = null;
+  private symbol: CenterSymbol | null = null;
+  private quarters: readonly Quarter[] | null = null;
+  private targets: TargetMark[] = [];
+  private target: { cell: { x: number; y: number }; colour: RobotColor | "any" } | null = null;
+  private mirrors: Array<{ x: number; y: number; left: boolean; colour: RobotColor }> = [];
+  private showPhoto = true;
+  private showCoords = false;
+  private showParked = true;
+  private showTargets = false;
+  private moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null = null;
+  private parked = {} as Record<RobotColor, Cell>;
+  private width = 1;
+  private height = 1;
+  private drag: { colour: RobotColor; from: Cell; moved: boolean } | null = null;
+  private readonly layers = {
+    photo: "hb-photo",
+    cells: "hb-cells",
+    walls: "hb-walls",
+    centres: "hb-centre",
+    targets: "hb-targets",
+    frame: "hb-frame",
+    coords: "hb-coords",
+    mirrors: "hb-mirrors",
+    robots: "hb-robots",
+  };
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly onDrag: () => void,
+    private readonly onPickUp?: () => void,
+  ) {
+    root.classList.add("html-board");
+    root.addEventListener("pointerdown", (event) => this.onDown(event));
+    root.addEventListener("pointermove", (event) => this.onMove(event));
+    root.addEventListener("pointerup", () => this.onUp());
+    root.addEventListener("pointercancel", () => this.onUp());
+  }
+
+  destroy(): void {
+    this.root.replaceChildren();
+  }
+
+  setRobots(
+    image: ImageData,
+    board: Board,
+    grid?: GridLines,
+    symbol?: CenterSymbol | null,
+    quarters?: readonly Quarter[] | null,
+  ): void {
+    this.width = image.width;
+    this.height = image.height;
+    this.board = board;
+    this.grid = grid ?? null;
+    this.symbol = symbol ?? null;
+    this.quarters = quarters ?? null;
+    this.robots = { ...board.robots };
+    this.assignParking();
+    this.root.style.aspectRatio = `${image.width} / ${image.height}`;
+    this.build(imageUrl(image));
+    this.render();
+  }
+
+  setRobotsOnly(robots: Robots): void {
+    this.robots = { ...robots };
+    this.assignParking();
+    this.render();
+  }
+
+  getRobots(): Robots {
+    return { ...this.robots };
+  }
+
+  reset(): void {
+    this.robots = { red: null, yellow: null, black: null, green: null, blue: null };
+    this.parked = {} as Record<RobotColor, Cell>;
+    this.board = null;
+    this.root.replaceChildren();
+  }
+
+  setMirrors(list: Array<{ x: number; y: number; left: boolean; colour: RobotColor }> | null | undefined): void {
+    this.mirrors = Array.isArray(list) ? list : [];
+    this.render();
+  }
+
+  setCenterSymbol(symbol: CenterSymbol | null): void {
+    this.symbol = symbol;
+    this.render();
+  }
+
+  setShowPhoto(show: boolean): void {
+    this.showPhoto = show;
+    this.render();
+  }
+
+  setShowCoords(show: boolean): void {
+    this.showCoords = show;
+    this.render();
+  }
+
+  setShowParked(show: boolean): void {
+    this.showParked = show;
+    this.render();
+  }
+
+  setTargets(list: TargetMark[], show: boolean): void {
+    this.targets = list;
+    this.showTargets = show;
+    this.render();
+  }
+
+  setTarget(cell: { x: number; y: number } | null, colour: RobotColor | "any" = "any"): void {
+    this.target = cell ? { cell, colour } : null;
+    this.render();
+  }
+
+  setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void {
+    this.moving = moving;
+    this.renderRobots();
+  }
+
+  cellFromClient(clientX: number, clientY: number): Cell | null {
+    const rect = this.root.getBoundingClientRect();
+    const x = (clientX - rect.left) / rect.width;
+    const y = (clientY - rect.top) / rect.height;
+    if (x < 0 || y < 0 || x >= 1 || y >= 1) return null;
+    const cell = { x: Math.floor(x * SIZE), y: Math.floor(y * SIZE) };
+    if ((cell.x === 7 || cell.x === 8) && (cell.y === 7 || cell.y === 8)) return null;
+    if (isCellTaken(this.robots, this.drag?.colour ?? null, cell)) return null;
+    return cell;
+  }
+
+  place(colour: RobotColor, cell: Cell): boolean {
+    if (isCellTaken(this.robots, colour, cell)) return false;
+    this.robots[colour] = cell;
+    this.assignParking();
+    this.render();
+    return true;
+  }
+
+  remove(colour: RobotColor): void {
+    this.robots[colour] = null;
+    this.assignParking();
+    this.render();
+  }
+
+  highlight(colour: RobotColor): void {
+    const token = this.root.querySelector<HTMLElement>(`.hb-robot[data-colour="${colour}"]`);
+    token?.classList.remove("flash");
+    if (token) {
+      void token.offsetWidth;
+      token.classList.add("flash");
+    }
+  }
+
+  private assignParking(): void {
+    const used = new Set<string>();
+    for (const colour of ROBOT_COLORS) {
+      const placed = this.robots[colour];
+      if (placed) used.add(`${placed.x},${placed.y}`);
+    }
+    this.parked = {} as Record<RobotColor, Cell>;
+    let column = 0;
+    for (const colour of ROBOT_COLORS) {
+      if (this.robots[colour]) continue;
+      while (column < SIZE && used.has(`${column},${SIZE - 1}`)) column += 1;
+      const spot = { x: Math.min(column, SIZE - 1), y: SIZE - 1 };
+      used.add(`${spot.x},${spot.y}`);
+      this.parked[colour] = spot;
+      column += 1;
+    }
+  }
+
+  private build(photo: string): void {
+    this.root.replaceChildren();
+    const layer = (name: string, className: string): HTMLElement => {
+      const div = document.createElement("div");
+      div.className = className;
+      div.dataset.layer = name;
+      this.root.append(div);
+      return div;
+    };
+    const photoLayer = layer(this.layers.photo, "hb-layer hb-photo");
+    const img = document.createElement("img");
+    img.src = photo;
+    img.alt = "";
+    photoLayer.append(img);
+    for (const name of [
+      this.layers.cells,
+      this.layers.walls,
+      this.layers.mirrors,
+      this.layers.centres,
+      this.layers.targets,
+      this.layers.frame,
+      this.layers.coords,
+      this.layers.robots,
+    ]) {
+      layer(name, `hb-layer ${name}`);
+    }
+  }
+
+  private layer(name: string): HTMLElement | null {
+    return this.root.querySelector<HTMLElement>(`.${name}`);
+  }
+
+  private render(): void {
+    if (!this.board) return;
+    this.renderPhoto();
+    this.renderCells();
+    this.renderWalls();
+    this.renderMirrors();
+    this.renderCentre();
+    this.renderTargets();
+    this.renderFrame();
+    this.renderCoords();
+    this.renderRobots();
+  }
+
+  private axis(index: number, horizontal: boolean): number {
+    const lines = horizontal ? (this.grid?.xs ?? null) : (this.grid?.ys ?? null);
+    const total = horizontal ? this.width : this.height;
+    return lines?.[index] !== undefined ? (lines[index] / total) * 100 : (index / SIZE) * 100;
+  }
+
+  private cellRect(cell: { x: number; y: number }): { left: number; top: number; width: number; height: number } {
+    const left = this.axis(cell.x, true);
+    const right = this.axis(cell.x + 1, true);
+    const top = this.axis(cell.y, false);
+    const bottom = this.axis(cell.y + 1, false);
+    return { left, top, width: right - left, height: bottom - top };
+  }
+
+  private renderPhoto(): void {
+    const layer = this.layer(this.layers.photo);
+    layer?.classList.toggle("hidden", !this.showPhoto);
+  }
+
+  private renderCells(): void {
+    const layer = this.layer(this.layers.cells);
+    if (!layer) return;
+    if (layer.childElementCount === 0) {
+      for (let y = 0; y < SIZE; y++) {
+        for (let x = 0; x < SIZE; x++) {
+          const cell = document.createElement("div");
+          cell.className = "hb-cell";
+          cell.dataset.quadrant = this.quarterOf(x, y) ?? "";
+          this.positionCell(cell, { x, y });
+          layer.append(cell);
+        }
+      }
+    }
+    layer.classList.toggle("hidden", this.showPhoto);
+  }
+
+  private quarterOf(x: number, y: number): string | null {
+    if (!this.quarters?.length) return null;
+    const slot = (y < SIZE / 2 ? 0 : 2) + (x < SIZE / 2 ? 0 : 1);
+    return this.quarters[slot]?.color ?? null;
+  }
+
+  private positionCell(element: HTMLElement, cell: { x: number; y: number }): void {
+    const rect = this.cellRect(cell);
+    element.style.left = `${rect.left}%`;
+    element.style.top = `${rect.top}%`;
+    element.style.width = `${rect.width}%`;
+    element.style.height = `${rect.height}%`;
+  }
+
+  private renderWalls(): void {
+    const layer = this.layer(this.layers.walls);
+    if (!layer || !this.board) return;
+    layer.replaceChildren();
+    const horizontal = (x: number, row: number): HTMLElement => {
+      const bar = document.createElement("div");
+      bar.className = "hb-wall hb-wall-h";
+      bar.style.left = `${this.axis(x, true)}%`;
+      bar.style.top = `${this.axis(row, false)}%`;
+      bar.style.width = `${this.axis(x + 1, true) - this.axis(x, true)}%`;
+      bar.style.setProperty("--accent", this.accentAt(x, row > 0 ? row - 1 : row));
+      return bar;
+    };
+    for (let row = 0; row <= SIZE; row++) {
+      for (let x = 0; x < SIZE; x++) {
+        if (!(this.board.hWalls[row] & (1 << x))) continue;
+        layer.append(horizontal(x, row));
+      }
+    }
+    for (let col = 0; col <= SIZE; col++) {
+      for (let y = 0; y < SIZE; y++) {
+        if (!(this.board.vWalls[col] & (1 << y))) continue;
+        const bar = document.createElement("div");
+        bar.className = "hb-wall hb-wall-v";
+        bar.style.left = `${this.axis(col, true)}%`;
+        bar.style.top = `${this.axis(y, false)}%`;
+        bar.style.height = `${this.axis(y + 1, false) - this.axis(y, false)}%`;
+        bar.style.setProperty("--accent", this.accentAt(col > 0 ? col - 1 : col, y));
+        layer.append(bar);
+      }
+    }
+    layer.classList.toggle("hidden", this.showPhoto);
+  }
+
+  private accentAt(x: number, y: number): string {
+    const quarter = this.quarterOf(x, y);
+    return quarter ? ROBOT_COLORS_CSS[quarter as RobotColor] : "#64748b";
+  }
+
+  private renderMirrors(): void {
+    const layer = this.layer(this.layers.mirrors);
+    if (!layer) return;
+    layer.replaceChildren();
+    layer.classList.toggle("hidden", this.showPhoto);
+    for (const mirror of this.mirrors) {
+      const rect = this.cellRect({ x: mirror.x, y: mirror.y });
+      const line = document.createElement("div");
+      line.className = "hb-mirror";
+      line.style.left = `${rect.left + rect.width / 2}%`;
+      line.style.top = `${rect.top + rect.height / 2}%`;
+      line.style.width = `${Math.min(rect.width, rect.height)}%`;
+      line.style.background = ROBOT_COLORS_CSS[mirror.colour];
+      line.style.transform = `translate(-50%, -50%) rotate(${mirror.left ? -45 : 45}deg)`;
+      layer.append(line);
+    }
+  }
+
+  private renderCentre(): void {
+    const layer = this.layer(this.layers.centres);
+    if (!layer) return;
+    layer.replaceChildren();
+    const rect = this.cellRect({ x: 7, y: 7 });
+    const right = this.axis(9, true);
+    const bottom = this.axis(9, false);
+    const block = document.createElement("div");
+    block.className = "hb-centre-block";
+    block.style.left = `${rect.left}%`;
+    block.style.top = `${rect.top}%`;
+    block.style.width = `${right - rect.left}%`;
+    block.style.height = `${bottom - rect.top}%`;
+    for (const [index, slot] of ["left", "top", "right", "bottom"].entries()) {
+      const marker = document.createElement("span");
+      marker.className = `hb-centre-mark ${slot}`;
+      const colour = this.quarters?.[index]?.color;
+      if (colour) marker.style.background = ROBOT_COLORS_CSS[colour];
+      block.append(marker);
+    }
+    if (this.symbol) {
+      const img = document.createElement("img");
+      img.className = "hb-centre-symbol";
+      img.src = symbolUrl(this.symbol.shape, ROBOT_COLORS_CSS[this.symbol.color as RobotColor] ?? "#e2e8f0", 0);
+      img.alt = "";
+      block.append(img);
+    }
+    layer.append(block);
+  }
+
+  private renderTargets(): void {
+    const layer = this.layer(this.layers.targets);
+    if (!layer) return;
+    layer.replaceChildren();
+    layer.classList.toggle("hidden", !this.showTargets || this.showPhoto);
+    for (const mark of this.targets) {
+      const rect = this.cellRect(mark.cell);
+      const colour = mark.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[mark.colour];
+      const img = document.createElement("img");
+      img.className = "hb-target";
+      img.src = symbolUrl(mark.shape, colour, mark.rotation ?? 0);
+      img.alt = "";
+      img.style.left = `${rect.left + rect.width / 2}%`;
+      img.style.top = `${rect.top + rect.height / 2}%`;
+      img.style.width = `${Math.min(rect.width, rect.height) * 0.7}%`;
+      layer.append(img);
+    }
+  }
+
+  private renderFrame(): void {
+    const layer = this.layer(this.layers.frame);
+    if (!layer) return;
+    layer.replaceChildren();
+    if (!this.target) return;
+    const rect = this.cellRect(this.target.cell);
+    const frame = document.createElement("div");
+    frame.className = "hb-target-frame";
+    frame.style.left = `${rect.left}%`;
+    frame.style.top = `${rect.top}%`;
+    frame.style.width = `${rect.width}%`;
+    frame.style.height = `${rect.height}%`;
+    frame.style.setProperty(
+      "--frame-colour",
+      this.target.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[this.target.colour],
+    );
+    layer.append(frame);
+  }
+
+  private renderCoords(): void {
+    const layer = this.layer(this.layers.coords);
+    if (!layer) return;
+    layer.replaceChildren();
+    layer.classList.toggle("hidden", !this.showCoords);
+    for (let i = 0; i < SIZE; i++) {
+      const top = document.createElement("span");
+      top.className = "hb-coord hb-coord-x";
+      top.textContent = String(i);
+      top.style.left = `${(this.axis(i, true) + this.axis(i + 1, true)) / 2}%`;
+      layer.append(top);
+      const side = document.createElement("span");
+      side.className = "hb-coord hb-coord-y";
+      side.textContent = String(i);
+      side.style.top = `${(this.axis(i, false) + this.axis(i + 1, false)) / 2}%`;
+      layer.append(side);
+    }
+  }
+
+  private renderRobots(): void {
+    const layer = this.layer(this.layers.robots);
+    if (!layer) return;
+    layer.replaceChildren();
+    for (const colour of ROBOT_COLORS) {
+      const placed = this.robots[colour];
+      if (!placed && !this.showParked) continue;
+      const position = placed ?? this.parked[colour];
+      if (!position) continue;
+      const token = document.createElement("div");
+      token.className = `hb-robot${placed ? "" : " parked"}`;
+      token.dataset.colour = colour;
+      token.style.setProperty("--robot", ROBOT_COLORS_CSS[colour]);
+      this.positionRobot(token, colour, position);
+      layer.append(token);
+    }
+  }
+
+  private positionRobot(token: HTMLElement, colour: RobotColor, fallback: Cell): void {
+    const moving = this.moving && this.moving.colour === colour ? this.moving : null;
+    const from = this.cellRect(moving?.from ?? fallback);
+    const to = this.cellRect(moving?.to ?? fallback);
+    const t = moving ? moving.t : 0;
+    const left = from.left + from.width / 2 + (to.left + to.width / 2 - (from.left + from.width / 2)) * t;
+    const top = from.top + from.height / 2 + (to.top + to.height / 2 - (from.top + from.height / 2)) * t;
+    const cellW = Math.min(from.width, to.width);
+    token.style.left = `${left}%`;
+    token.style.top = `${top}%`;
+    token.style.width = `${cellW * 0.64}%`;
+    token.style.height = `${cellW * 0.64}%`;
+  }
+
+  private onDown(event: PointerEvent): void {
+    const token = (event.target as HTMLElement).closest<HTMLElement>(".hb-robot");
+    if (!token) return;
+    const colour = token.dataset.colour as RobotColor;
+    const placed = this.robots[colour];
+    if (!placed) return;
+    this.onPickUp?.();
+    this.drag = { colour, from: placed, moved: false };
+    token.setPointerCapture?.(event.pointerId);
+    this.renderRobots();
+  }
+
+  private onMove(event: PointerEvent): void {
+    if (!this.drag) return;
+    const cell = this.cellFromClient(event.clientX, event.clientY);
+    if (!cell) return;
+    this.drag.moved = true;
+    this.robots[this.drag.colour] = cell;
+    this.renderRobots();
+  }
+
+  private onUp(): void {
+    if (!this.drag) return;
+    const { moved } = this.drag;
+    this.drag = null;
+    if (moved) this.onDrag();
+    this.renderRobots();
+  }
+}

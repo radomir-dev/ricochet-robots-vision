@@ -1,0 +1,215 @@
+.html-board {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #eef2f6;
+  touch-action: none;
+  user-select: none;
+}
+
+.hb-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hb-layer.hidden {
+  display: none;
+}
+
+.hb-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+.hb-photo.hidden {
+  display: none;
+}
+
+.hb-cell {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid #b6bfc9;
+  background: repeating-linear-gradient(45deg, #dfe3e8 0 2px, #e9edf2 2px 6px);
+}
+
+.hb-wall {
+  position: absolute;
+  background: linear-gradient(#3b444f, #1d232a);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+}
+
+.hb-wall-h {
+  height: 1.4%;
+  transform: translateY(-50%);
+}
+
+.hb-wall-v {
+  width: 1.4%;
+  transform: translateX(-50%);
+}
+
+.hb-wall::after {
+  content: "";
+  position: absolute;
+  background: var(--accent, #64748b);
+  border-radius: 1px;
+}
+
+.hb-wall-h::after {
+  left: 42%;
+  width: 16%;
+  top: 20%;
+  bottom: 20%;
+}
+
+.hb-wall-v::after {
+  top: 42%;
+  height: 16%;
+  left: 20%;
+  right: 20%;
+}
+
+.hb-mirror {
+  position: absolute;
+  height: 1.2%;
+  border-radius: 1px;
+  transform-origin: center;
+}
+
+.hb-centre-block {
+  position: absolute;
+  background: linear-gradient(135deg, #2d3137, #1b1d21);
+  box-shadow:
+    inset 0 0 0 1px #0f172a,
+    0 2px 8px rgb(0 0 0 / 45%);
+}
+
+.hb-centre-mark {
+  position: absolute;
+  width: 22%;
+  height: 22%;
+  box-sizing: border-box;
+}
+
+.hb-centre-mark.left {
+  left: 2%;
+  top: 2%;
+  border-left: 3px solid currentcolor;
+  border-top: 3px solid currentcolor;
+}
+
+.hb-centre-mark.top {
+  right: 2%;
+  top: 2%;
+  border-right: 3px solid currentcolor;
+  border-top: 3px solid currentcolor;
+}
+
+.hb-centre-mark.right {
+  right: 2%;
+  bottom: 2%;
+  border-right: 3px solid currentcolor;
+  border-bottom: 3px solid currentcolor;
+}
+
+.hb-centre-mark.bottom {
+  left: 2%;
+  bottom: 2%;
+  border-left: 3px solid currentcolor;
+  border-bottom: 3px solid currentcolor;
+}
+
+.hb-centre-symbol {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 62%;
+  height: 62%;
+  transform: translate(-50%, -50%);
+}
+
+.hb-target {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.hb-target-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid var(--frame-colour, #f472b6);
+  box-shadow: inset 0 0 0 2px #0f172a;
+  animation: hb-frame-pulse 1.3s ease-in-out infinite;
+}
+
+@keyframes hb-frame-pulse {
+  50% {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+}
+
+.hb-coord {
+  position: absolute;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 70%);
+  color: #334155;
+  font-size: 9px;
+  line-height: 1.2;
+}
+
+.hb-coord-x {
+  top: 1px;
+  transform: translateX(-50%);
+}
+
+.hb-coord-y {
+  left: 1px;
+  transform: translateY(-50%);
+}
+
+.hb-robot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--robot);
+  box-shadow:
+    0 0 0 2px #f8fafc,
+    0 2px 4px rgb(0 0 0 / 45%);
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.hb-robot.parked {
+  opacity: 0.6;
+  border: 2px dashed #64748b;
+  animation: hb-blink 1.4s ease-in-out infinite;
+}
+
+.hb-robot.flash {
+  animation: hb-flash 1.4s ease-out;
+}
+
+@keyframes hb-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes hb-flash {
+  0% {
+    box-shadow:
+      0 0 0 0 rgb(255 255 255 / 95%),
+      0 0 0 2px #f8fafc;
+  }
+  100% {
+    box-shadow:
+      0 0 0 18px rgb(255 255 255 / 0%),
+      0 0 0 2px #f8fafc;
+  }
+}
