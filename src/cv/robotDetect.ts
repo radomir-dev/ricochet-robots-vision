@@ -12,33 +12,60 @@ interface Candidate {
 }
 
 export function findRobots(image: ImageData): Board["robots"] {
-  const robots = detect(image, 1);
-  if (countRobots(robots) === 5) return robots;
+  const plain = detect(image, 1);
+  const robots = countRobots(plain.robots) === 5 ? plain.robots : mergeLifted(image, plain.robots);
+  if (robots.black) return robots;
 
+  // Black has no colour to match, so a piece the colour pass missed is found as the one
+  // cell far darker than the board around it.
+  const guess = darkestCell(plain.cells);
+  return guess ? { ...robots, black: guess } : robots;
+}
+
+function mergeLifted(image: ImageData, robots: Board["robots"]): Board["robots"] {
   // Dim photos lose colour, so retry lifted only when the first pass came up short.
   const boost = brightnessBoost(image);
-  return boost > 1 ? { ...robots, ...detect(image, boost) } : robots;
+  return boost > 1 ? { ...robots, ...detect(image, boost).robots } : robots;
 }
 
 function countRobots(robots: Board["robots"]): number {
   return ROBOT_COLORS.filter((colour) => robots[colour] !== null).length;
 }
 
-function detect(image: ImageData, boost: number): Board["robots"] {
+interface DarkCell {
+  x: number;
+  y: number;
+  mean: number;
+}
+
+function detect(image: ImageData, boost: number): { robots: Board["robots"]; cells: DarkCell[] } {
   const cell = image.width / SIZE;
   const robots: Board["robots"] = { red: null, yellow: null, green: null, blue: null, black: null };
   const candidates: Record<RobotColor, Candidate[]> = { red: [], yellow: [], green: [], blue: [], black: [] };
+  const cells: DarkCell[] = [];
 
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       if (isCenterCell(x, y)) continue;
       const stats = cellStats(image, x * cell, (x + 1) * cell, y * cell, (y + 1) * cell, boost);
       collectCandidates(candidates, stats, x, y);
+      cells.push({ x, y, mean: stats.innerMean });
     }
   }
 
   for (const colour of ROBOT_COLORS) robots[colour] = standingCell(candidates[colour]);
-  return robots;
+  return { robots, cells };
+}
+
+const DARKEST_MEAN = 0.12;
+const DARKEST_MARGIN = 0.6;
+
+function darkestCell(cells: DarkCell[]): { x: number; y: number } | null {
+  const sorted = [...cells].sort((a, b) => a.mean - b.mean);
+  const [best, second] = sorted;
+  if (!best || !second) return null;
+  if (best.mean >= DARKEST_MEAN || best.mean >= second.mean * DARKEST_MARGIN) return null;
+  return { x: best.x, y: best.y };
 }
 
 function collectCandidates(candidates: Record<RobotColor, Candidate[]>, stats: CellStats, x: number, y: number): void {
@@ -97,6 +124,7 @@ interface CellStats {
   shares: Record<RobotColor, number>;
   innerDark: number;
   innerColour: number;
+  innerMean: number;
 }
 
 interface Box {
@@ -152,6 +180,7 @@ function cellStats(
     },
     innerDark: innerDark / Math.max(1, tally.innerTotal),
     innerColour: tally.innerColour / Math.max(1, tally.innerTotal),
+    innerMean,
   };
 }
 
