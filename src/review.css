@@ -81,6 +81,11 @@ main.review {
   opacity: 0.25;
 }
 
+#next .prefetch {
+  margin-left: 0;
+  margin-right: 6px;
+}
+
 .prefetch.warming {
   background: #f59e0b;
   opacity: 1;

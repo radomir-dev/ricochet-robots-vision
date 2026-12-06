@@ -1,5 +1,6 @@
 import type { Board, Cell, RobotColor } from "../solver/boardState";
 import { ROBOT_COLORS_CSS } from "./boardPreview";
+import { PLAYER_ICONS } from "./playerIcons";
 
 export interface MoveStep {
   robot: number;
@@ -61,6 +62,10 @@ export class SolutionPlayer {
       next: element(root, ".player-next"),
       reset: element(root, ".player-reset"),
     };
+    this.buttons.reset.innerHTML = PLAYER_ICONS.reset;
+    this.buttons.prev.innerHTML = PLAYER_ICONS.prev;
+    this.buttons.play.innerHTML = PLAYER_ICONS.play;
+    this.buttons.next.innerHTML = PLAYER_ICONS.next;
     this.label = element(root, ".player-count");
     this.list = element(root, ".player-steps");
     this.bind();
@@ -152,7 +157,7 @@ export class SolutionPlayer {
 
   stop(): void {
     this.playing = false;
-    this.buttons.play.textContent = "▶";
+    this.buttons.play.innerHTML = PLAYER_ICONS.play;
     this.cancel();
   }
 
@@ -211,7 +216,7 @@ export class SolutionPlayer {
     if (!this.steps.length) return;
     if (this.index >= this.steps.length) this.render(0);
     this.playing = true;
-    this.buttons.play.textContent = "⏸";
+    this.buttons.play.innerHTML = PLAYER_ICONS.pause;
     while (this.playing && this.index < this.steps.length) {
       const step = this.index + 1;
       // Each move waits for the previous animation.

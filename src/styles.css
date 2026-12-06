@@ -228,8 +228,14 @@ button.primary,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
   line-height: 1;
+}
+
+.playback button svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  fill: currentcolor;
 }
 
 .playback[hidden] {
