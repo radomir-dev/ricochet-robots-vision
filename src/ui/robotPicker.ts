@@ -74,17 +74,22 @@ export class RobotPicker {
   place(colour: RobotColor, cell: Cell): boolean {
     if (isCellTaken(this.robots, colour, cell)) return false;
     this.robots[colour] = cell;
+    this.assignParking();
+    this.animate();
     this.render();
     return true;
   }
 
   remove(colour: RobotColor): void {
     this.robots[colour] = null;
+    this.assignParking();
+    this.animate();
     this.render();
   }
 
   setShowParked(show: boolean): void {
     this.showParked = show;
+    this.animate();
     this.render();
   }
 
@@ -113,12 +118,27 @@ export class RobotPicker {
     this.canvas.width = image.width;
     this.canvas.height = image.height;
     this.robots = { ...board.robots };
-    ROBOT_COLORS.forEach((color, index) => {
-      if (this.robots[color] === null && !this.parked[color]) {
-        this.parked[color] = { x: 1 + index * 3, y: SIZE - 1 };
-      }
-    });
+    this.assignParking();
+    this.animate();
     this.render();
+  }
+
+  private assignParking(): void {
+    const used = new Set<string>();
+    for (const colour of ROBOT_COLORS) {
+      const placed = this.robots[colour];
+      if (placed) used.add(`${placed.x},${placed.y}`);
+    }
+    this.parked = {} as Record<RobotColor, Cell>;
+    let column = 0;
+    for (const colour of ROBOT_COLORS) {
+      if (this.robots[colour]) continue;
+      while (column < SIZE && used.has(`${column},${SIZE - 1}`)) column += 1;
+      const spot = { x: Math.min(column, SIZE - 1), y: SIZE - 1 };
+      used.add(`${spot.x},${spot.y}`);
+      this.parked[colour] = spot;
+      column += 1;
+    }
   }
 
   setTargets(
@@ -133,17 +153,21 @@ export class RobotPicker {
   setTarget(cell: { x: number; y: number } | null, colour: RobotColor | "any" = "any"): void {
     this.target = cell;
     this.targetColour = colour;
+    this.animate();
+    this.render();
+  }
+
+  private animate(): void {
     if (this.pulseTimer !== null) {
       window.clearInterval(this.pulseTimer);
       this.pulseTimer = null;
     }
-    if (cell) {
-      this.pulseTimer = window.setInterval(() => {
-        this.pulse = (this.pulse + 1) % 20;
-        this.render();
-      }, 90);
-    }
-    this.render();
+    const missingParked = this.showParked && ROBOT_COLORS.some((colour) => this.robots[colour] === null);
+    if (!this.target && !missingParked) return;
+    this.pulseTimer = window.setInterval(() => {
+      this.pulse = (this.pulse + 1) % 20;
+      this.render();
+    }, 90);
   }
 
   getRobots(): Robots {
@@ -152,6 +176,7 @@ export class RobotPicker {
 
   reset(): void {
     this.robots = emptyRobots();
+    this.parked = {} as Record<RobotColor, Cell>;
     this.board = null;
     this.symbol = null;
     this.mirrors = [];
@@ -277,17 +302,27 @@ export class RobotPicker {
         center = { x: from.x + (to.x - from.x) * moving.t, y: from.y + (to.y - from.y) * moving.t };
       }
 
+      const beat = Math.abs(Math.sin((this.pulse / 20) * Math.PI));
       ctx.beginPath();
       ctx.arc(center.x, center.y, cell * 0.32, 0, Math.PI * 2);
       ctx.fillStyle = ROBOT_COLORS_CSS[color];
-      ctx.globalAlpha = placed ? 0.85 : 0.4;
+      ctx.globalAlpha = placed ? 0.85 : 0.45 + 0.45 * beat;
       ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.lineWidth = Math.max(2, cell * 0.05);
-      ctx.strokeStyle = placed ? "#f8fafc" : "#94a3b8";
+      ctx.lineWidth = Math.max(2, cell * (placed ? 0.05 : 0.05 + 0.05 * beat));
+      ctx.strokeStyle = placed ? "#f8fafc" : "#f8fafc";
       ctx.setLineDash(placed ? [] : [cell * 0.12, cell * 0.1]);
       ctx.stroke();
       ctx.setLineDash([]);
+      if (!placed) {
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, cell * (0.42 + 0.08 * beat), 0, Math.PI * 2);
+        ctx.globalAlpha = 0.25 + 0.4 * beat;
+        ctx.lineWidth = Math.max(2, cell * 0.03);
+        ctx.strokeStyle = ROBOT_COLORS_CSS[color];
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
     }
 
     if (this.showTargets && !this.showPhoto) {

@@ -594,7 +594,6 @@ function buildSymbolGrid(): void {
 }
 
 buildSymbolGrid();
-robotPicker.setShowParked(false);
 
 document.addEventListener("pointerdown", (event) => {
   if (symbolPopup.hidden) return;
