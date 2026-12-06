@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Board } from "../solver/boardState";
-import { horizontalJoints, verticalJoints, WALL_THICKNESS, wallExtent } from "./wallGeometry";
+import { horizontalJoints, keepsCentreAccent, verticalJoints, WALL_THICKNESS, wallExtent } from "./wallGeometry";
 
 function board(hWalls: Record<number, number[]>, vWalls: Record<number, number[]>): Board {
   return {
@@ -59,5 +59,38 @@ describe("verticalJoints", () => {
 
   it("checks the bottom end of the segment", () => {
     expect(verticalJoints(board({ 9: [2] }, {}), 3, 8).end).toBe(true);
+  });
+});
+
+describe("keepsCentreAccent", () => {
+  const corners = [
+    { name: "top-left", horizontal: { x: 7, y: 7 }, vertical: { x: 7, y: 7 } },
+    { name: "top-right", horizontal: { x: 8, y: 7 }, vertical: { x: 9, y: 7 } },
+    { name: "bottom-right", horizontal: { x: 8, y: 9 }, vertical: { x: 9, y: 8 } },
+    { name: "bottom-left", horizontal: { x: 7, y: 9 }, vertical: { x: 7, y: 8 } },
+  ];
+
+  it("keeps exactly one ornament per corner", () => {
+    for (const corner of corners) {
+      const kept = [
+        keepsCentreAccent({ horizontal: true, ...corner.horizontal }),
+        keepsCentreAccent({ horizontal: false, ...corner.vertical }),
+      ].filter(Boolean);
+      expect(kept, corner.name).toHaveLength(1);
+    }
+  });
+
+  it("keeps the segment that continues clockwise out of the corner", () => {
+    expect(keepsCentreAccent({ horizontal: true, x: 7, y: 7 })).toBe(true);
+    expect(keepsCentreAccent({ horizontal: false, x: 7, y: 7 })).toBe(false);
+
+    expect(keepsCentreAccent({ horizontal: false, x: 9, y: 7 })).toBe(true);
+    expect(keepsCentreAccent({ horizontal: true, x: 8, y: 7 })).toBe(false);
+
+    expect(keepsCentreAccent({ horizontal: true, x: 8, y: 9 })).toBe(true);
+    expect(keepsCentreAccent({ horizontal: false, x: 9, y: 8 })).toBe(false);
+
+    expect(keepsCentreAccent({ horizontal: false, x: 7, y: 8 })).toBe(true);
+    expect(keepsCentreAccent({ horizontal: true, x: 7, y: 9 })).toBe(false);
   });
 });

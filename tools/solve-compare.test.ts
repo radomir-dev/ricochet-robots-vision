@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { describe, it } from "vitest";
@@ -72,6 +73,7 @@ describe("compare", () => {
         b64: link.split("#s=")[1],
       });
     }
-    writeFileSync("/tmp/opencode/solve-compare.json", JSON.stringify(rows, null, 1) + "\n");
+    const report = path.join(tmpdir(), "solve-compare.json");
+    writeFileSync(report, JSON.stringify(rows, null, 1) + "\n");
   }, 300_000);
 });

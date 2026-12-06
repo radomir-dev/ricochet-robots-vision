@@ -28,3 +28,9 @@ export function verticalJoints(board: Board, col: number, y: number): { start: b
   const meets = (row: number): boolean => hasBit(board.hWalls[row], col - 1) || hasBit(board.hWalls[row], col);
   return { start: meets(y), end: meets(y + 1) };
 }
+
+export function keepsCentreAccent(edge: { horizontal: boolean; x: number; y: number }): boolean {
+  const { horizontal, x, y } = edge;
+  if (horizontal) return (y === 7 && x === 7) || (y === 9 && x === 8);
+  return (x === 7 && y === 8) || (x === 9 && y === 7);
+}

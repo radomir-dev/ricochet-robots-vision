@@ -5,7 +5,7 @@ import { ROBOT_COLORS_CSS } from "./boardPreview";
 import type { RobotSurface } from "./solutionPlayer";
 import { symbolDataUrl } from "./symbols";
 import type { GridLines } from "../cv/grid";
-import { horizontalJoints, verticalJoints, wallExtent } from "./wallGeometry";
+import { horizontalJoints, keepsCentreAccent, verticalJoints, wallExtent } from "./wallGeometry";
 
 type Robots = Board["robots"];
 
@@ -314,7 +314,7 @@ export class HtmlBoard implements RobotSurface {
     const bordersCentre = (x: number, y: number, horizontal: boolean): boolean =>
       horizontal ? y >= 7 && y <= 9 && x >= 7 && x <= 8 : x >= 7 && x <= 9 && y >= 7 && y <= 8;
     const accent = (bar: HTMLElement, x: number, y: number, horizontal: boolean): HTMLElement => {
-      if (bordersCentre(x, y, horizontal)) {
+      if (bordersCentre(x, y, horizontal) && keepsCentreAccent({ horizontal, x, y })) {
         bar.style.setProperty("--accent", this.accentAt(Math.min(x, 8), Math.min(y, 8)));
       }
       return bar;
