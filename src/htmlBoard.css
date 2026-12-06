@@ -56,35 +56,35 @@
   --stripe-angle: 45deg;
   position: absolute;
   box-sizing: border-box;
-  border: 1px solid #2a2a28;
-  background-color: #bcb7ae;
+  border: 1px solid #33342f;
+  background-color: #b9b6ae;
   background-image:
-    repeating-linear-gradient(var(--stripe-angle), #7a7c79 0 10%, #ded7bc 10% 20%), linear-gradient(#dcdad3, #dcdad3),
-    linear-gradient(#f2f1ed, #f2f1ed), linear-gradient(#7a7b75, #7a7b75), linear-gradient(#4a4b47, #4a4b47),
-    radial-gradient(circle closest-side, #e8e6df 0 60%, #3c3d3a 61% 100%),
-    radial-gradient(circle closest-side, #e8e6df 0 60%, #3c3d3a 61% 100%),
-    radial-gradient(circle closest-side, #e8e6df 0 60%, #3c3d3a 61% 100%),
-    radial-gradient(circle closest-side, #e8e6df 0 60%, #3c3d3a 61% 100%),
-    radial-gradient(circle closest-side, #e8e6df 0 60%, #3c3d3a 61% 100%),
-    radial-gradient(circle closest-side, #e8e6df 0 60%, #3c3d3a 61% 100%),
-    radial-gradient(circle closest-side, #e8e6df 0 60%, #3c3d3a 61% 100%),
-    radial-gradient(circle closest-side, #e8e6df 0 60%, #3c3d3a 61% 100%),
-    repeating-linear-gradient(0deg, rgb(255 255 255 / 4%) 0 1px, rgb(0 0 0 / 4%) 1px 2px),
-    linear-gradient(135deg, #cbc7bf 0%, #b6b1a8 100%);
+    repeating-linear-gradient(var(--stripe-angle), #8b8c87 0 17%, #cbc8bb 17% 34%), linear-gradient(#d2d0ca, #d2d0ca),
+    linear-gradient(#ecebe6, #ecebe6), linear-gradient(#a5a6a0, #a5a6a0), linear-gradient(#6d6e68, #6d6e68),
+    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
+    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
+    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
+    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
+    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
+    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
+    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
+    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 3%) 0 1px, rgb(0 0 0 / 3%) 1px 2px),
+    linear-gradient(135deg, #c2beb5 0%, #aeaaa1 100%);
   background-size:
-    52% 52%,
-    65% 65%,
-    68.5% 68.5%,
-    71.5% 71.5%,
+    34% 34%,
+    68% 68%,
+    70.5% 70.5%,
+    72% 72%,
     73.5% 73.5%,
-    5.4% 5.4%,
-    5.4% 5.4%,
-    5.4% 5.4%,
-    5.4% 5.4%,
-    5.4% 5.4%,
-    5.4% 5.4%,
-    5.4% 5.4%,
-    5.4% 5.4%,
+    5% 5%,
+    5% 5%,
+    5% 5%,
+    5% 5%,
+    5% 5%,
+    5% 5%,
+    5% 5%,
+    5% 5%,
     100% 100%,
     100% 100%;
   background-position:
@@ -93,20 +93,20 @@
     center,
     center,
     center,
-    10.8% 10.8%,
-    50% 10.8%,
-    89.2% 10.8%,
-    10.8% 50%,
-    89.2% 50%,
-    10.8% 89.2%,
-    50% 89.2%,
-    89.2% 89.2%,
+    9% 9%,
+    50% 9%,
+    91% 9%,
+    9% 50%,
+    91% 50%,
+    9% 91%,
+    50% 91%,
+    91% 91%,
     0 0,
     0 0;
   background-repeat: no-repeat;
   box-shadow:
-    inset 1px 1px 0 rgb(255 255 255 / 45%),
-    inset -1px -1px 0 rgb(0 0 0 / 35%);
+    inset 1px 1px 0 rgb(255 255 255 / 35%),
+    inset -1px -1px 0 rgb(0 0 0 / 25%);
 }
 
 .hb-cell.alt {

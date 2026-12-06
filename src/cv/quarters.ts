@@ -3,6 +3,13 @@ import { addWall, type Board, type Direction, type RobotColor } from "../solver/
 type QuarterColor = RobotColor;
 export type QuadrantSlot = 0 | 1 | 2 | 3; // 0=TL, 1=TR, 2=BR, 3=BL
 
+export function quadrantSlot(x: number, y: number): QuadrantSlot {
+  const right = x >= 8;
+  const bottom = y >= 8;
+  if (!bottom) return right ? 1 : 0;
+  return right ? 2 : 3;
+}
+
 interface Mirror {
   x: number;
   y: number;

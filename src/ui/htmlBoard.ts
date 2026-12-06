@@ -1,6 +1,7 @@
 import { ROBOT_COLORS, SIZE, isCellTaken, type Board, type Cell, type RobotColor } from "../solver/boardState";
 import type { CenterSymbol } from "../cv/centerSymbol";
 import type { Quarter } from "../cv/quarters";
+import { quadrantSlot } from "../cv/quarters";
 import { ROBOT_COLORS_CSS } from "./boardPreview";
 import type { RobotSurface } from "./solutionPlayer";
 import { symbolDataUrl } from "./symbols";
@@ -304,8 +305,7 @@ export class HtmlBoard implements RobotSurface {
 
   private quarterOf(x: number, y: number): string | null {
     if (!this.quarters?.length) return null;
-    const slot = (y < SIZE / 2 ? 0 : 2) + (x < SIZE / 2 ? 0 : 1);
-    return this.quarters[slot]?.color ?? null;
+    return this.quarters[quadrantSlot(x, y)]?.color ?? null;
   }
 
   private positionCell(element: HTMLElement, cell: { x: number; y: number }): void {

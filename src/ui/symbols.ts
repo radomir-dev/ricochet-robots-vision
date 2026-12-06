@@ -125,12 +125,12 @@ function square(size: number, fill: string, rotate: boolean): string {
 
 function moon(colour: string): string {
   return [
-    circle(50, 50, 36, WHITE, INK, 2),
-    `<mask id="crescent"><circle cx="50" cy="50" r="27" fill="#fff"/><circle cx="61" cy="39" r="21" fill="#000"/></mask>`,
-    `<g mask="url(#crescent)">`,
-    circle(50, 50, 27, colour),
-    circle(50, 50, 27, "none", INK, 2.6),
+    `<clipPath id="moon-disc"><circle cx="50" cy="50" r="28"/></clipPath>`,
+    `<g clip-path="url(#moon-disc)">`,
+    circle(50, 50, 28, WHITE),
+    circle(59, 41, 28, colour),
     `</g>`,
+    circle(50, 50, 28, "none", INK, 2.2),
   ].join("");
 }
 
