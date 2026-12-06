@@ -10,7 +10,6 @@ import { ROBOT_COLORS_CSS, robotCount } from "./ui/boardPreview";
 import { useCheckbox, useLocalStorage } from "./ui/userPrefs";
 import { CornerPicker } from "./ui/cornerPicker";
 import { HtmlBoard } from "./ui/htmlBoard";
-import { RobotPicker } from "./ui/robotPicker";
 import "./htmlBoard.css";
 import { SolutionPlayer, type Solution } from "./ui/solutionPlayer";
 
@@ -55,7 +54,6 @@ interface Scan {
 }
 
 const pickerCanvas = required<HTMLCanvasElement>("#picker");
-const flatCanvas = required<HTMLCanvasElement>("#flat");
 const nameLabel = required<HTMLParagraphElement>("#sample-name");
 const counter = required<HTMLSpanElement>("#counter");
 const recognizedLabel = required<HTMLParagraphElement>("#recognized");
@@ -91,48 +89,36 @@ const nextState = required<HTMLSpanElement>("#next-state");
 
 const htmlBoardRoot = required<HTMLDivElement>("#flat-html");
 
-const robotPicker = new RobotPicker(
-  flatCanvas,
-  () => dragBoard(robotPicker),
-  () => {
-    player.stop();
-    robotPicker.setRobotsOnly(robots);
-  },
-  () => openSymbolPopup(),
-);
-
 const htmlBoard = new HtmlBoard(
   htmlBoardRoot,
-  () => dragBoard(htmlBoard),
+  () => dragBoard(),
   () => {
     player.stop();
     htmlBoard.setRobotsOnly(robots);
   },
+  () => openSymbolPopup(),
 );
-
-type BoardView = RobotPicker | HtmlBoard;
-const boards: BoardView[] = [robotPicker, htmlBoard];
 
 const player = new SolutionPlayer(
   playback,
   {
     setRobotsOnly: (next) => {
       robots = next;
-      for (const board of boards) board.setRobotsOnly(next);
+      htmlBoard.setRobotsOnly(next);
     },
     setMoving: (moving) => {
-      for (const board of boards) board.setMoving(moving);
+      htmlBoard.setMoving(moving);
     },
   },
   () => robots,
 );
 
-function dragBoard(source: BoardView): void {
+function dragBoard(): void {
   unverify();
-  const picked = source.getRobots();
+  const picked = htmlBoard.getRobots();
   player.stop();
   robots = picked;
-  for (const board of boards) board.setRobotsOnly(picked);
+  htmlBoard.setRobotsOnly(picked);
   renderTray();
   updateResetState();
   void resolve();
@@ -195,7 +181,7 @@ function show(index: number): void {
   prevButton.disabled = current === 0;
   nextButton.disabled = current === samples.length - 1;
   coordsInput.checked = coordsPref.get();
-  for (const view of boards) view.setShowCoords(coordsPref.get());
+  htmlBoard.setShowCoords(coordsPref.get());
   detectedRobots = null;
   updateResetState();
   removeInput.checked = entry?.remove ?? false;
@@ -343,10 +329,8 @@ async function paint(): Promise<void> {
   };
   const image = await warpedImage(scan.warped);
   const symbol = overrideSymbol(scan.centerSymbol);
-  for (const view of boards) {
-    view.setRobots(image, board, scan.grid, symbol, scan.quarters as unknown as Quarter[]);
-    view.setMirrors(scan.mirrors);
-  }
+  htmlBoard.setRobots(image, board, scan.grid, symbol, scan.quarters as unknown as Quarter[]);
+  htmlBoard.setMirrors(scan.mirrors);
   syncTarget();
 
   const labels = scan.quarters.map((q) => q.id).join(" · ");
@@ -584,19 +568,19 @@ function overrideSymbol(base: CenterSymbol | null): CenterSymbol | null {
   };
 }
 
+function openSymbolPopup(): void {
+  const rect = htmlBoardRoot.getBoundingClientRect();
+  symbolPopup.style.left = `${Math.round(rect.left + rect.width / 2 - 90)}px`;
+  symbolPopup.style.top = `${Math.round(rect.top + rect.height / 2 - 90)}px`;
+  symbolPopup.hidden = false;
+}
+
 function chooseSymbol(next: CenterOverride): void {
   centerOverride = next;
   symbolPopup.hidden = true;
   unverify();
   void paint();
   scheduleSave();
-}
-
-function openSymbolPopup(): void {
-  const rect = flatCanvas.getBoundingClientRect();
-  symbolPopup.style.left = `${Math.round(rect.left + rect.width / 2 - 90)}px`;
-  symbolPopup.style.top = `${Math.round(rect.top + rect.height / 2 - 90)}px`;
-  symbolPopup.hidden = false;
 }
 
 function buildSymbolGrid(): void {
@@ -813,7 +797,7 @@ function commitRobots(): void {
 }
 
 function dropRobot(colour: RobotColor, event: PointerEvent): void {
-  const cell = activeBoard().cellFromClient(event.clientX, event.clientY);
+  const cell = htmlBoard.cellFromClient(event.clientX, event.clientY);
   if (!cell || isCellTaken(robots, colour, cell)) return;
   placeRobot(colour, cell);
 }
@@ -821,7 +805,7 @@ function dropRobot(colour: RobotColor, event: PointerEvent): void {
 function placeRobot(colour: RobotColor, cell: Cell): void {
   armedColour = null;
   robots = { ...robots, [colour]: cell };
-  for (const view of boards) view.setRobotsOnly(robots);
+  htmlBoard.setRobotsOnly(robots);
   renderTray();
   commitRobots();
 }
@@ -829,7 +813,7 @@ function placeRobot(colour: RobotColor, cell: Cell): void {
 function removeRobot(colour: RobotColor): void {
   armedColour = null;
   robots = { ...robots, [colour]: null };
-  for (const view of boards) view.setRobotsOnly(robots);
+  htmlBoard.setRobotsOnly(robots);
   renderTray();
   commitRobots();
 }
@@ -853,7 +837,7 @@ function renderTray(): void {
 
     chip.addEventListener("click", () => {
       if (placed) {
-        for (const view of boards) view.highlight(colour);
+        htmlBoard.highlight(colour);
         return;
       }
       armedColour = armedColour === colour ? null : colour;
@@ -874,7 +858,7 @@ function renderTray(): void {
         // Synthetic events have no capture handle; the drag still works.
       }
       const move = (moveEvent: PointerEvent): void => {
-        if (activeBoard().cellFromClient(moveEvent.clientX, moveEvent.clientY)) chip.classList.add("armed");
+        if (htmlBoard.cellFromClient(moveEvent.clientX, moveEvent.clientY)) chip.classList.add("armed");
         else chip.classList.remove("armed");
       };
       const up = (upEvent: PointerEvent): void => {
@@ -897,13 +881,6 @@ htmlBoardRoot.addEventListener("click", (event) => {
   dropRobot(colour, event);
 });
 
-flatCanvas.addEventListener("click", (event) => {
-  if (!armedColour) return;
-  const colour = armedColour;
-  armedColour = null;
-  dropRobot(colour, event);
-});
-
 function updateResetState(): void {
   resetRobots.disabled = !detectedRobots || sameRobots(robots, detectedRobots);
 }
@@ -912,7 +889,7 @@ resetRobots.addEventListener("click", () => {
   if (!detectedRobots) return;
   player.stop();
   robots = { ...detectedRobots };
-  for (const view of boards) view.setRobotsOnly(robots);
+  htmlBoard.setRobotsOnly(robots);
   renderTray();
   commitRobots();
 });
@@ -924,10 +901,8 @@ function syncTarget(): void {
     shape: target.label === "vortex" ? "vortex" : target.label.split(" ")[1],
   }));
   const target = targetFor(scan, centerOverride);
-  for (const view of boards) {
-    view.setTargets(marks, true);
-    view.setTarget(target?.cell ?? null, target?.colour ?? "any");
-  }
+  htmlBoard.setTargets(marks, true);
+  htmlBoard.setTarget(target?.cell ?? null, target?.colour ?? "any");
 }
 
 function insetCorners(width: number, height: number): Point[] {
@@ -950,31 +925,10 @@ const showPhotoPref = useLocalStorage("show-photo", () => !window.matchMedia("(m
 const coordsPref = useLocalStorage("coords", false);
 useCheckbox(showPhoto, showPhotoPref);
 useCheckbox(coordsInput, coordsPref);
-for (const view of boards) {
-  view.setShowPhoto(showPhotoPref.get());
-  view.setShowCoords(coordsPref.get());
-}
-showPhotoPref.subscribe((value) => {
-  for (const view of boards) view.setShowPhoto(value);
-});
-coordsPref.subscribe((value) => {
-  for (const view of boards) view.setShowCoords(value);
-});
-
-const useHtmlPref = useLocalStorage("use-html", false);
-const useHtml = required<HTMLInputElement>("#use-html");
-useCheckbox(useHtml, useHtmlPref);
-
-function applyBoardMode(): void {
-  htmlBoardRoot.hidden = !useHtmlPref.get();
-}
-
-useHtmlPref.subscribe(applyBoardMode);
-applyBoardMode();
-
-function activeBoard(): BoardView {
-  return useHtmlPref.get() ? htmlBoard : robotPicker;
-}
+htmlBoard.setShowPhoto(showPhotoPref.get());
+htmlBoard.setShowCoords(coordsPref.get());
+showPhotoPref.subscribe((value) => htmlBoard.setShowPhoto(value));
+coordsPref.subscribe((value) => htmlBoard.setShowCoords(value));
 prevButton.addEventListener("click", () => void go(-1));
 nextButton.addEventListener("click", () => void go(1));
 

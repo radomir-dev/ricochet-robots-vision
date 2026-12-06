@@ -1,5 +1,3 @@
-import { drawTargetSymbol } from "./symbolDraw";
-
 const INK = "#000";
 const WHITE = "#fff";
 
@@ -216,42 +214,4 @@ function symbolSvg(shape: string | undefined, colour: string, rotation = 0): str
 
 export function symbolDataUrl(shape: string | undefined, colour: string, rotation = 0): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(symbolSvg(shape, colour, rotation))}`;
-}
-
-const images = new Map<string, HTMLImageElement>();
-
-function load(shape: string, colour: string, rotation: number, onLoad?: () => void): HTMLImageElement | null {
-  const key = `${shape}|${colour}|${rotation}`;
-  let image = images.get(key);
-  if (!image) {
-    image = new Image();
-    image.src = symbolDataUrl(shape, colour, rotation);
-    images.set(key, image);
-  }
-  if (!image.complete || image.naturalWidth === 0) {
-    if (onLoad) image.addEventListener("load", onLoad, { once: true });
-    return null;
-  }
-  return image;
-}
-
-/** Draws the SVG symbol; the canvas glyph shows until the image decodes. */
-export function drawSymbol(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  half: number,
-  shape: string | undefined,
-  colour: string,
-  rotation = 0,
-  onLoad?: () => void,
-): void {
-  const symbol = TARGET_TO_SYMBOL[shape ?? "circle"] ?? "moon";
-  const image = load(symbol, colour, rotation, onLoad);
-  if (!image) {
-    drawTargetSymbol(ctx, cx, cy, half, shape, colour, rotation);
-    return;
-  }
-  const size = half * 2;
-  ctx.drawImage(image, cx - size / 2, cy - size / 2, size, size);
 }

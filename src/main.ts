@@ -3,7 +3,8 @@ import type { CenterSymbol } from "./cv/centerSymbol";
 import type { Point } from "./cv/homography";
 import type { Quarter } from "./cv/quarters";
 import { CornerPicker } from "./ui/cornerPicker";
-import { RobotPicker } from "./ui/robotPicker";
+import { HtmlBoard } from "./ui/htmlBoard";
+import "./htmlBoard.css";
 import { SolutionPlayer, type Solution } from "./ui/solutionPlayer";
 import { useCheckbox, useLocalStorage } from "./ui/userPrefs";
 import "./styles.css";
@@ -39,7 +40,7 @@ const redoButton = required<HTMLButtonElement>("#redo");
 const toBoardButton = required<HTMLButtonElement>("#to-board");
 const boardStep = required<HTMLElement>("#step-board");
 const photoStep = required<HTMLElement>("#step-photo");
-const boardCanvas = required<HTMLCanvasElement>("#board");
+const boardHost = required<HTMLDivElement>("#board");
 const boardStatus = required<HTMLParagraphElement>("#board-status");
 const showPhoto = required<HTMLInputElement>("#show-photo");
 const openSolver = required<HTMLAnchorElement>("#open-solver");
@@ -55,11 +56,11 @@ let board: Board | null = null;
 let robots: Board["robots"] = { red: null, yellow: null, green: null, blue: null, black: null };
 let timer = 0;
 
-const robotPicker = new RobotPicker(boardCanvas, onRobotMoved, () => {
+const view = new HtmlBoard(boardHost, onRobotMoved, () => {
   player.stop();
-  robotPicker.setRobotsOnly(robots);
+  view.setRobotsOnly(robots);
 });
-const player = new SolutionPlayer(playerHost, robotPicker, () => robots);
+const player = new SolutionPlayer(playerHost, view, () => robots);
 
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(
@@ -174,9 +175,9 @@ toBoardButton.addEventListener("click", async () => {
   if (!scan) return;
   toBoardButton.disabled = true;
   const image = await warpedImage(scan.warped);
-  robotPicker.setRobots(image, board!, scan.grid, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
-  robotPicker.setMirrors(scan.mirrors as never);
-  robotPicker.setTargets(
+  view.setRobots(image, board!, scan.grid, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
+  view.setMirrors(scan.mirrors as never);
+  view.setTargets(
     scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })),
     true,
   );
@@ -206,16 +207,16 @@ redoButton.addEventListener("click", () => {
 
 const showPhotoPref = useLocalStorage("show-photo", () => !window.matchMedia("(max-width: 900px)").matches);
 useCheckbox(showPhoto, showPhotoPref);
-robotPicker.setShowPhoto(showPhotoPref.get());
+view.setShowPhoto(showPhotoPref.get());
 showPhotoPref.subscribe((value) => {
-  robotPicker.setShowPhoto(value);
+  view.setShowPhoto(value);
 });
 
 function onRobotMoved(): void {
-  const picked = robotPicker.getRobots();
+  const picked = view.getRobots();
   player.stop();
   robots = picked;
-  robotPicker.setRobotsOnly(picked);
+  view.setRobotsOnly(picked);
   void resolve();
 }
 

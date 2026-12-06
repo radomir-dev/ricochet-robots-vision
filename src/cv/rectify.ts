@@ -1,4 +1,4 @@
-import type { GridLines } from "../ui/wallDraw";
+import type { GridLines } from "./grid";
 
 /**
  * Resamples an image so that the detected grid becomes a regular one: column i

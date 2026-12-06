@@ -3,7 +3,7 @@ import { NodeImageData } from "../../server/imageData";
 
 (globalThis as unknown as { ImageData: typeof NodeImageData }).ImageData ??= NodeImageData;
 import { rectify } from "./rectify";
-import type { GridLines } from "../ui/wallDraw";
+import type { GridLines } from "./grid";
 
 function image(width: number, height: number, paint: (x: number, y: number) => [number, number, number]): ImageData {
   const data = new Uint8ClampedArray(width * height * 4);

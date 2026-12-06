@@ -4,7 +4,7 @@ import type { Quarter } from "../cv/quarters";
 import { ROBOT_COLORS_CSS } from "./boardPreview";
 import type { RobotSurface } from "./solutionPlayer";
 import { symbolDataUrl } from "./symbols";
-import type { GridLines } from "./wallDraw";
+import type { GridLines } from "../cv/grid";
 
 type Robots = Board["robots"];
 
@@ -44,7 +44,8 @@ export class HtmlBoard implements RobotSurface {
   private parked = {} as Record<RobotColor, Cell>;
   private width = 1;
   private height = 1;
-  private drag: { colour: RobotColor; from: Cell; moved: boolean; token: HTMLElement } | null = null;
+  private drag: { colour: RobotColor; from: Cell; moved: boolean; token: HTMLElement; parked: boolean } | null = null;
+  private centreDown = false;
   private readonly layers = {
     photo: "hb-photo",
     cells: "hb-cells",
@@ -61,6 +62,7 @@ export class HtmlBoard implements RobotSurface {
     private readonly root: HTMLElement,
     private readonly onDrag: () => void,
     private readonly onPickUp?: () => void,
+    private readonly onCenterClick?: () => void,
   ) {
     root.classList.add("html-board");
     root.addEventListener("pointerdown", (event) => this.onDown(event));
@@ -96,6 +98,8 @@ export class HtmlBoard implements RobotSurface {
   setRobotsOnly(robots: Robots): void {
     this.robots = { ...robots };
     this.assignParking();
+    // A rebuild mid-drag replaces the captured element and freezes the token.
+    if (this.drag) return;
     this.render();
   }
 
@@ -148,6 +152,7 @@ export class HtmlBoard implements RobotSurface {
 
   setMoving(moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null): void {
     this.moving = moving;
+    if (this.drag) return;
     this.renderRobots();
   }
 
@@ -348,9 +353,9 @@ export class HtmlBoard implements RobotSurface {
       line.className = "hb-mirror";
       line.style.left = `${rect.left + rect.width / 2}%`;
       line.style.top = `${rect.top + rect.height / 2}%`;
-      line.style.width = `${Math.min(rect.width, rect.height)}%`;
-      line.style.background = ROBOT_COLORS_CSS[mirror.colour];
-      line.style.transform = `translate(-50%, -50%) rotate(${mirror.left ? -45 : 45}deg)`;
+      line.style.width = `${Math.min(rect.width, rect.height) * 1.05}%`;
+      line.style.setProperty("--mirror", ROBOT_COLORS_CSS[mirror.colour]);
+      line.style.transform = `translate(-50%, -50%) rotate(${mirror.left ? 45 : -45}deg)`;
       layer.append(line);
     }
   }
@@ -467,21 +472,27 @@ export class HtmlBoard implements RobotSurface {
     const t = moving ? moving.t : 0;
     const left = from.left + from.width / 2 + (to.left + to.width / 2 - (from.left + from.width / 2)) * t;
     const top = from.top + from.height / 2 + (to.top + to.height / 2 - (from.top + from.height / 2)) * t;
-    const cellW = Math.min(from.width, to.width);
+    const px = (this.root.clientWidth / SIZE) * 0.64;
     token.style.left = `${left}%`;
     token.style.top = `${top}%`;
-    token.style.width = `${cellW * 0.64}%`;
-    token.style.height = `${cellW * 0.64}%`;
+    token.style.width = `${px}px`;
+    token.style.height = `${px}px`;
   }
 
   private onDown(event: PointerEvent): void {
     const token = (event.target as HTMLElement).closest<HTMLElement>(".hb-robot");
-    if (!token) return;
+    if (!token) {
+      this.centreDown = this.centreCellAt(event.clientX, event.clientY);
+      return;
+    }
+    this.centreDown = false;
     const colour = token.dataset.colour as RobotColor;
-    const placed = this.robots[colour];
-    if (!placed) return;
+    const parked = this.robots[colour] === null;
+    const start = this.robots[colour] ?? this.parked[colour] ?? null;
+    if (!start) return;
+    this.robots[colour] = start;
+    this.drag = { colour, from: start, moved: false, token, parked };
     this.onPickUp?.();
-    this.drag = { colour, from: placed, moved: false, token };
     try {
       token.setPointerCapture(event.pointerId);
     } catch {
@@ -502,11 +513,25 @@ export class HtmlBoard implements RobotSurface {
     this.moving = moving;
   }
 
+  private centreCellAt(clientX: number, clientY: number): boolean {
+    const rect = this.root.getBoundingClientRect();
+    const x = Math.floor(((clientX - rect.left) / rect.width) * SIZE);
+    const y = Math.floor(((clientY - rect.top) / rect.height) * SIZE);
+    return (x === 7 || x === 8) && (y === 7 || y === 8);
+  }
+
   private onUp(): void {
+    if (!this.drag && this.centreDown) {
+      this.centreDown = false;
+      this.onCenterClick?.();
+      return;
+    }
+    this.centreDown = false;
     if (!this.drag) return;
-    const { moved } = this.drag;
+    const { colour, moved, parked } = this.drag;
     this.drag = null;
     if (moved) this.onDrag();
+    else if (parked) this.robots[colour] = null;
     this.renderRobots();
   }
 }

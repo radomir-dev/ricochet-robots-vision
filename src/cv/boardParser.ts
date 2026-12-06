@@ -1,7 +1,7 @@
 import { createBoard, type Board } from "../solver/boardState";
 import { detectCenterSymbol, type CenterSymbol } from "./centerSymbol";
 import { matchQuarters } from "./quarterMatcher";
-import type { GridLines } from "../ui/wallDraw";
+import type { GridLines } from "./grid";
 import { applyQuarter, type QuadrantSlot, type Quarter } from "./quarters";
 import { findRobots } from "./robotDetect";
 import { centerBlockOffset } from "./tokenLocate";

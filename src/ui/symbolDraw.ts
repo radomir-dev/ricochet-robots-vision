@@ -1,45 +1,3 @@
-import type { CenterSymbol } from "../cv/centerSymbol";
-import type { RobotColor } from "../solver/boardState";
-
-export interface SymbolBox {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
-
-export function drawCenterSymbol(
-  ctx: CanvasRenderingContext2D,
-  symbol: CenterSymbol | null,
-  box: SymbolBox,
-  colors: Record<RobotColor, string>,
-): void {
-  const width = box.x1 - box.x0;
-  const height = box.y1 - box.y0;
-  const cx = box.x0 + width / 2;
-  const cy = box.y0 + height / 2;
-  const r = Math.min(width, height) * 0.31;
-
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(box.x0, box.y0, width, height);
-
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = Math.max(2, Math.min(width, height) * 0.025);
-  ctx.strokeRect(box.x0, box.y0, width, height);
-
-  if (!symbol) return;
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = "#0f172a";
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.stroke();
-
-  drawSymbolGlyph(ctx, cx, cy, r * 0.72, symbol.shape, colors[symbol.color as RobotColor], "#f8fafc");
-}
-
 /** The printed symbol itself, without the centre plate, so targets can reuse it. */
 function drawSymbolGlyph(
   ctx: CanvasRenderingContext2D,
@@ -142,6 +100,8 @@ function lighten(hex: string, amount = 0.45): string {
   const b = mix(value & 255);
   return `rgb(${r} ${g} ${b})`;
 }
+
+import type { CenterSymbol } from "../cv/centerSymbol";
 
 const TARGET_SYMBOL: Record<string, CenterSymbol["shape"]> = {
   circle: "moon",

@@ -46,7 +46,7 @@
     },
     "center": {
       "colour": "red",
-      "shape": "square"
+      "shape": "circle"
     },
     "detected": {
       "corners": [
@@ -151,6 +151,154 @@
         {
           "x": 77,
           "y": 3264
+        }
+      ],
+      "robots": {
+        "red": {
+          "x": 10,
+          "y": 1
+        },
+        "yellow": {
+          "x": 6,
+          "y": 4
+        },
+        "green": {
+          "x": 15,
+          "y": 0
+        },
+        "blue": {
+          "x": 9,
+          "y": 13
+        },
+        "black": null
+      }
+    }
+  },
+  "upload-20261205043318-qywp.jpg": {
+    "file": "upload-20261205043318-qywp.jpg",
+    "note": "",
+    "remove": false,
+    "verified": false,
+    "corners": [
+      {
+        "x": 346,
+        "y": 549
+      },
+      {
+        "x": 3980,
+        "y": 612
+      },
+      {
+        "x": 4123,
+        "y": 4351
+      },
+      {
+        "x": 110,
+        "y": 4281
+      }
+    ],
+    "robots": null,
+    "center": null,
+    "detected": {
+      "corners": [
+        {
+          "x": 346,
+          "y": 549
+        },
+        {
+          "x": 3980,
+          "y": 612
+        },
+        {
+          "x": 4123,
+          "y": 4351
+        },
+        {
+          "x": 110,
+          "y": 4281
+        }
+      ],
+      "robots": {
+        "red": {
+          "x": 11,
+          "y": 1
+        },
+        "yellow": {
+          "x": 15,
+          "y": 9
+        },
+        "green": {
+          "x": 9,
+          "y": 13
+        },
+        "blue": {
+          "x": 5,
+          "y": 3
+        },
+        "black": null
+      }
+    }
+  },
+  "upload-20261205231928-c73i.jpg": {
+    "file": "upload-20261205231928-c73i.jpg",
+    "note": "",
+    "remove": false,
+    "verified": false,
+    "corners": [
+      {
+        "x": 124,
+        "y": 390
+      },
+      {
+        "x": 2953,
+        "y": 393
+      },
+      {
+        "x": 3062,
+        "y": 3267
+      },
+      {
+        "x": 27,
+        "y": 3275
+      }
+    ],
+    "robots": {
+      "red": {
+        "x": 6,
+        "y": 5
+      },
+      "yellow": {
+        "x": 6,
+        "y": 4
+      },
+      "green": {
+        "x": 15,
+        "y": 0
+      },
+      "blue": {
+        "x": 3,
+        "y": 9
+      },
+      "black": null
+    },
+    "center": null,
+    "detected": {
+      "corners": [
+        {
+          "x": 124,
+          "y": 390
+        },
+        {
+          "x": 2953,
+          "y": 393
+        },
+        {
+          "x": 3062,
+          "y": 3267
+        },
+        {
+          "x": 27,
+          "y": 3275
         }
       ],
       "robots": {
