@@ -63,7 +63,10 @@ const prevButton = required<HTMLButtonElement>("#prev");
 const nextButton = required<HTMLButtonElement>("#next");
 const saveStatus = required<HTMLSpanElement>("#save-status");
 const showPhoto = required<HTMLInputElement>("#show-photo");
-const removeInput = required<HTMLInputElement>("#remove");
+const removeButton = required<HTMLButtonElement>("#remove");
+const removeConfirm = required<HTMLSpanElement>("#remove-confirm");
+const removeYes = required<HTMLButtonElement>("#remove-yes");
+const removeNo = required<HTMLButtonElement>("#remove-no");
 const verifiedInput = required<HTMLInputElement>("#verified");
 const coordsInput = required<HTMLInputElement>("#coords");
 const solverAnchor = required<HTMLAnchorElement>("#solver-link");
@@ -193,11 +196,13 @@ function show(index: number): void {
   nextButton.disabled = current === samples.length - 1;
   coordsInput.checked = coordsPref.get();
   htmlBoard.setShowCoords(coordsPref.get());
+  htmlBoardRoot.hidden = false;
+  pickerCanvas.hidden = false;
   detectedRobots = null;
   updateResetState();
-  removeInput.checked = entry?.remove ?? false;
   verifiedInput.checked = entry?.verified ?? false;
-  document.body.classList.toggle("marked-remove", removeInput.checked);
+  document.body.classList.toggle("marked-remove", entry?.remove ?? false);
+  setRemoveConfirm(false);
   window.clearTimeout(saveTimer);
   dirty = false;
   saveStatus.textContent = "";
@@ -493,7 +498,6 @@ async function save(): Promise<void> {
   const payload = {
     file: sample.file,
     note: notes[sample.file]?.note ?? "",
-    remove: removeInput.checked,
     verified: verifiedInput.checked,
     corners: picker ? picker.corners.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) })) : null,
     autoCorners: scan?.autoCorners ?? null,
@@ -933,6 +937,53 @@ function syncTarget(): void {
   htmlBoard.setTarget(target?.cell ?? null, target?.colour ?? "any");
 }
 
+function setRemoveConfirm(armed: boolean): void {
+  removeConfirm.parentElement?.classList.toggle("armed", armed);
+}
+
+async function deleteCurrent(): Promise<void> {
+  const sample = samples[current];
+  if (!sample) return;
+  setRemoveConfirm(false);
+  window.clearTimeout(saveTimer);
+  dirty = false;
+  saveStatus.textContent = "Deleting…";
+  try {
+    await api<{ removed: boolean }>("/api/sample/delete", { file: sample.file });
+  } catch (error) {
+    saveStatus.textContent = `Delete failed: ${String(error)}`;
+    return;
+  }
+  samples.splice(current, 1);
+  delete notes[sample.file];
+  if (!samples.length) {
+    showEmpty();
+    return;
+  }
+  show(Math.min(current, samples.length - 1));
+  saveStatus.textContent = "Deleted";
+}
+
+function showEmpty(): void {
+  picker?.destroy();
+  picker = null;
+  scan = null;
+  nameLabel.textContent = "No examples left";
+  recognizedLabel.textContent = "Upload or paste a photo to start again.";
+  counter.textContent = "0 / 0";
+  prevButton.disabled = true;
+  nextButton.disabled = true;
+  htmlBoardRoot.hidden = true;
+  pickerCanvas.hidden = true;
+  player.setSolution(null);
+  playback.hidden = true;
+  credit.hidden = true;
+  boardCover.hidden = true;
+  boardMissing.hidden = true;
+  setSolving(false);
+  saveStatus.textContent = "Deleted";
+}
+
 function insetCorners(width: number, height: number): Point[] {
   const inset = 0.06;
   return [
@@ -943,10 +994,9 @@ function insetCorners(width: number, height: number): Point[] {
   ];
 }
 
-removeInput.addEventListener("change", () => {
-  document.body.classList.toggle("marked-remove", removeInput.checked);
-  scheduleSave();
-});
+removeButton.addEventListener("click", () => setRemoveConfirm(true));
+removeNo.addEventListener("click", () => setRemoveConfirm(false));
+removeYes.addEventListener("click", () => void deleteCurrent());
 
 verifiedInput.addEventListener("change", () => scheduleSave());
 const showPhotoPref = useLocalStorage("show-photo", () => !window.matchMedia("(max-width: 900px)").matches);

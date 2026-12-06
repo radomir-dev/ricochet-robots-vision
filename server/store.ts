@@ -1,5 +1,5 @@
 import "./imageData";
-import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export const ROOT = process.cwd();
@@ -62,6 +62,43 @@ async function listUploads(): Promise<Sample[]> {
 export async function saveUpload(name: string, body: Buffer): Promise<void> {
   await mkdir(CUSTOM_DIR, { recursive: true });
   await writeFile(uploadPath(name), body);
+}
+
+export async function deleteSample(file: string): Promise<boolean> {
+  if (!isImageName(file)) return false;
+  let removed = false;
+  for (const target of [samplePath(file), uploadPath(file)]) {
+    if (
+      await unlink(target).then(
+        () => true,
+        () => false,
+      )
+    )
+      removed = true;
+  }
+  await dropNote(file);
+  await dropManifestEntry(file);
+  return removed;
+}
+
+async function dropNote(file: string): Promise<void> {
+  const notes = await readNotes();
+  if (!(file in notes)) return;
+  delete notes[file];
+  await writeFile(NOTES_FILE, `${JSON.stringify(notes, null, 2)}\n`);
+}
+
+async function dropManifestEntry(file: string): Promise<void> {
+  const manifestPath = path.join(SAMPLE_DIR, "manifest.json");
+  let entries: Array<{ file: string }>;
+  try {
+    entries = JSON.parse(await readFile(manifestPath, "utf8")) as Array<{ file: string }>;
+  } catch {
+    return;
+  }
+  const kept = entries.filter((entry) => entry.file !== file);
+  if (kept.length === entries.length) return;
+  await writeFile(manifestPath, `${JSON.stringify(kept, null, 2)}\n`);
 }
 
 export async function readNotes(): Promise<Record<string, unknown>> {

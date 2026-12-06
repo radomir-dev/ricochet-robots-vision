@@ -22,7 +22,34 @@
           <button id="pick-camera" type="button" title="Take a photo">Camera</button>
           <input id="file-input" class="visually-hidden" type="file" accept="image/*" />
           <label class="toggle"><input id="show-photo" type="checkbox" checked /> Show photo</label>
-          <label class="toggle"><input id="remove" type="checkbox" /> Remove</label>
+          <span class="remove-slot">
+            <button id="remove" type="button" title="Delete this example and its photo">Remove</button>
+            <span id="remove-confirm" class="remove-confirm">
+              <button id="remove-yes" type="button" class="remove-icon" title="Delete the photo and its notes">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path
+                    d="M5 13l4 4L19 7"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <button id="remove-no" type="button" class="remove-icon" title="Keep it">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path
+                    d="M6 6l12 12M18 6L6 18"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+            </span>
+          </span>
           <label class="toggle"><input id="coords" type="checkbox" /> Coords</label>
           <button id="reset-robots" type="button" title="Drop the manual robots and use the detected ones" disabled>
             Reset robots

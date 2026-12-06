@@ -333,6 +333,48 @@ main.review {
   display: none;
 }
 
+/* Both states share one grid cell and keep their box, so arming never moves the toolbar. */
+.remove-slot {
+  display: inline-grid;
+  align-items: center;
+}
+
+.remove-slot > * {
+  grid-area: 1 / 1;
+  justify-self: center;
+}
+
+.remove-confirm {
+  display: inline-flex;
+  gap: 4px;
+  visibility: hidden;
+}
+
+.remove-slot.armed #remove {
+  visibility: hidden;
+}
+
+.remove-slot.armed .remove-confirm {
+  visibility: visible;
+}
+
+.remove-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  padding: 0;
+}
+
+.remove-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+#remove-yes {
+  color: #f87171;
+}
+
 .toggle {
   display: flex;
   align-items: center;

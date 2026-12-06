@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { scanImage } from "./scan";
 import { solveBoard, type SolveRequest } from "./solve";
-import { ROOT, imageFile, isImageName, listSamples, readNotes, saveUpload, writeNote } from "./store";
+import { ROOT, deleteSample, imageFile, isImageName, listSamples, readNotes, saveUpload, writeNote } from "./store";
 
 const PORT = Number(process.env.PORT ?? 5175);
 const MAX_JSON = 2_000_000;
@@ -34,6 +34,7 @@ const ROUTES: Route[] = [
   { path: "/api/notes", method: "GET", run: async (_req, res) => json(res, await readNotes()) },
   { path: "/api/notes", method: "POST", run: saveNote },
   { path: "/api/upload", method: "POST", run: upload },
+  { path: "/api/sample/delete", method: "POST", run: removeSample },
   { path: "/api/scan", method: "POST", run: scan },
   { path: "/api/solve", method: "POST", run: solve },
 ];
@@ -75,6 +76,15 @@ async function saveNote(
   if (!body.file || !isImageName(body.file)) return fail(res, 400, "bad file");
   await writeNote(body.file, body.entry);
   json(res, { saved: body.file });
+}
+
+async function removeSample(
+  req: import("node:http").IncomingMessage,
+  res: import("node:http").ServerResponse,
+): Promise<void> {
+  const body = JSON.parse(await text(req, MAX_JSON)) as { file?: string };
+  if (!body.file || !isImageName(body.file)) return fail(res, 400, "bad file");
+  json(res, { removed: await deleteSample(body.file) });
 }
 
 async function upload(
