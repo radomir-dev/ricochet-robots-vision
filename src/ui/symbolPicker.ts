@@ -33,12 +33,8 @@ export function openSymbolPicker(anchor: Element, onChoose: (choice: SymbolChoic
   panel.hidden = false;
 }
 
-export function closeSymbolPicker(): void {
-  if (popup) popup.hidden = true;
-}
-
 function pick(choice: SymbolChoice): void {
-  closeSymbolPicker();
+  if (popup) popup.hidden = true;
   choose?.(choice);
 }
 

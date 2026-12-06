@@ -6,6 +6,7 @@ import { CornerPicker } from "./ui/cornerPicker";
 import { HtmlBoard } from "./ui/htmlBoard";
 import "./htmlBoard.css";
 import { SolutionPlayer, type Solution } from "./ui/solutionPlayer";
+import { openSymbolPicker, type SymbolChoice } from "./ui/symbolPicker";
 import { useCheckbox, useLocalStorage } from "./ui/userPrefs";
 import "./styles.css";
 
@@ -55,13 +56,19 @@ let file: string | null = null;
 let scan: Scan | null = null;
 let picker: CornerPicker | null = null;
 let board: Board | null = null;
+let boardImage: ImageData | null = null;
 let robots: Board["robots"] = { red: null, yellow: null, green: null, blue: null, black: null };
 let timer = 0;
 
-const view = new HtmlBoard(boardHost, onRobotMoved, () => {
-  player.stop();
-  view.setRobotsOnly(robots);
-});
+const view = new HtmlBoard(
+  boardHost,
+  onRobotMoved,
+  () => {
+    player.stop();
+    view.setRobotsOnly(robots);
+  },
+  () => openSymbolPicker(boardHost, chooseCentreSymbol),
+);
 const player = new SolutionPlayer(playerHost, view, () => robots);
 
 async function api<T>(path: string, body?: unknown): Promise<T> {
@@ -176,21 +183,49 @@ function seedBoard(result: Scan): void {
 toBoardButton.addEventListener("click", async () => {
   if (!scan) return;
   toBoardButton.disabled = true;
-  const image = await warpedImage(scan.warped);
-  view.setRobots(image, board!, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
-  view.setMirrors(scan.mirrors as never);
-  view.setTargets(
-    scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })),
-    true,
-  );
-  const target = scan.targets[scan.chosen];
-  view.setTarget(target?.cell ?? null, target?.colour ?? "any");
+  boardImage = await warpedImage(scan.warped);
+  paintBoard();
   photoStep.hidden = true;
   boardStep.hidden = false;
-  hint.textContent = "Drag a robot to fix it, then play the route.";
+  hint.textContent = "Drag a robot to fix it, or tap the centre to change its symbol.";
   updateStatus();
   applySolution(scan.solution);
 });
+
+function paintBoard(): void {
+  if (!scan || !board || !boardImage) return;
+  const target = scan.targets[scan.chosen];
+  view.setRobots(boardImage, board, scan.centerSymbol, scan.quarters as unknown as Quarter[]);
+  view.setMirrors(scan.mirrors as never);
+  view.setTargets(
+    scan.targets.map((mark) => ({ ...mark, shape: mark.label.split(" ")[1] })),
+    true,
+  );
+  view.setTarget(target?.cell ?? null, target?.colour ?? "any");
+}
+
+const CENTRE_SHAPE: Record<SymbolChoice["shape"], NonNullable<Scan["centerSymbol"]>["shape"]> = {
+  circle: "moon",
+  triangle: "triangle",
+  square: "planet",
+  hex: "star",
+  vortex: "vortex",
+};
+
+function chooseCentreSymbol(choice: SymbolChoice): void {
+  if (!scan) return;
+  const label = choice.shape === "vortex" ? "vortex" : `${choice.colour} ${choice.shape}`;
+  const index = scan.targets.findIndex((target) => target.label === label);
+  if (index < 0) return;
+  scan.chosen = index;
+  scan.centerSymbol = {
+    color: choice.colour === "any" ? "vortex" : choice.colour,
+    shape: CENTRE_SHAPE[choice.shape],
+    cell: scan.centerSymbol?.cell ?? { x: 7, y: 7 },
+  };
+  paintBoard();
+  void resolve();
+}
 
 backButton.addEventListener("click", () => {
   boardStep.hidden = true;
