@@ -1,6 +1,7 @@
 import { createBoard, hasWall, type Cell } from "../solver/boardState";
 import { applyQuarter, type Quarter } from "../cv/quarters";
 import { QUARTER_TARGETS, type TargetShape } from "../cv/quarterTargets";
+import { drawTargetSymbol } from "./symbolDraw";
 
 export const TARGET_FILL: Record<string, string> = {
   red: "#e04040",
@@ -110,62 +111,7 @@ export function drawTargetShape(
   shape: TargetShape | "vortex" | undefined,
   colour: string,
 ): void {
-  ctx.fillStyle = colour;
-  ctx.strokeStyle = "#0f172a";
-  ctx.lineWidth = Math.max(1, r * 0.12);
-
-  if (shape === "vortex") {
-    ["#ef4444", "#eab308", "#22c55e", "#3b82f6"].forEach((fill, index) => {
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, r, (index * Math.PI) / 2, ((index + 1) * Math.PI) / 2);
-      ctx.closePath();
-      ctx.fillStyle = fill;
-      ctx.fill();
-    });
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-    return;
-  }
-
-  ctx.beginPath();
-  let hollow = false;
-  switch (shape) {
-    case "circle":
-    case undefined:
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      break;
-    case "square":
-      ctx.rect(cx - r * 0.85, cy - r * 0.85, r * 1.7, r * 1.7);
-      break;
-    case "triangle":
-      ctx.moveTo(cx, cy - r * 1.1);
-      ctx.lineTo(cx + r, cy + r * 0.8);
-      ctx.lineTo(cx - r, cy + r * 0.8);
-      ctx.closePath();
-      break;
-    case "hex":
-      hexPath(ctx, cx, cy, r, 1);
-      hexPath(ctx, cx, cy, r * 0.5, -1);
-      hollow = true;
-      break;
-  }
-  ctx.fill(hollow ? "evenodd" : "nonzero");
-  ctx.stroke();
-}
-
-/** Six-sided contour; direction -1 winds the other way so even-odd fill leaves a hole. */
-function hexPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, direction: 1 | -1): void {
-  for (let i = 0; i < 6; i++) {
-    const step = direction === 1 ? i : 5 - i;
-    const angle = (Math.PI / 3) * step - Math.PI / 2;
-    const px = cx + Math.cos(angle) * r;
-    const py = cy + Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
+  drawTargetSymbol(ctx, cx, cy, r, shape ?? "circle", colour);
 }
 
 export type TargetMap = Record<string, [number, number]>;

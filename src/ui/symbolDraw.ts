@@ -37,35 +37,53 @@ export function drawCenterSymbol(
   ctx.strokeStyle = "#cbd5e1";
   ctx.stroke();
 
-  if (symbol.shape === "vortex") {
+  drawSymbolGlyph(ctx, cx, cy, r * 0.72, symbol.shape, colors[symbol.color as RobotColor], "#f8fafc");
+}
+
+/** The printed symbol itself, without the centre plate, so targets can reuse it. */
+function drawSymbolGlyph(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  shape: CenterSymbol["shape"],
+  colour: string,
+  outline: string,
+): void {
+  if (shape === "vortex") {
     const palette = ["#ef4444", "#eab308", "#22c55e", "#3b82f6"];
     palette.forEach((fill, index) => {
       ctx.beginPath();
       ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, r * 0.72, (index * Math.PI) / 2, ((index + 1) * Math.PI) / 2);
+      ctx.arc(cx, cy, r, (index * Math.PI) / 2, ((index + 1) * Math.PI) / 2);
       ctx.closePath();
       ctx.fillStyle = fill;
       ctx.fill();
     });
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = Math.max(1, r * 0.12);
+    ctx.stroke();
     return;
   }
 
-  ctx.fillStyle = colors[symbol.color as RobotColor];
-  ctx.strokeStyle = "#f8fafc";
-  ctx.lineWidth = Math.max(2, Math.min(width, height) * 0.03);
+  ctx.fillStyle = colour;
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = Math.max(2, r * 0.16);
 
-  if (symbol.shape === "moon") {
+  if (shape === "moon") {
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(cx - r * 0.16, cy, r * 0.44, Math.PI * 0.55, Math.PI * 1.45);
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = outline;
     ctx.fill();
-  } else if (symbol.shape === "triangle") {
+  } else if (shape === "triangle") {
     ctx.strokeStyle = ctx.fillStyle;
-    ctx.lineWidth = Math.max(2, Math.min(width, height) * 0.03);
+    ctx.lineWidth = Math.max(2, r * 0.16);
     for (let ray = 0; ray < 8; ray += 1) {
       const angle = (ray * Math.PI) / 4;
       ctx.beginPath();
@@ -73,16 +91,16 @@ export function drawCenterSymbol(
       ctx.lineTo(cx + Math.cos(angle) * r * 0.97, cy + Math.sin(angle) * r * 0.97);
       ctx.stroke();
     }
-    ctx.strokeStyle = "#f8fafc";
+    ctx.strokeStyle = outline;
     drawPolygon(ctx, cx, cy, r * 0.66, 3, -Math.PI / 2);
     ctx.fill();
     ctx.stroke();
-  } else if (symbol.shape === "star") {
+  } else if (shape === "star") {
     drawPolygon(ctx, cx, cy, r * 0.7, 6, 0);
     ctx.fill();
     ctx.stroke();
     drawStar(ctx, cx, cy, r * 0.52, r * 0.18, 4);
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = outline;
     ctx.fill();
   } else {
     drawPolygon(ctx, cx, cy, r * 0.66, 4, 0);
@@ -92,6 +110,25 @@ export function drawCenterSymbol(
     ctx.ellipse(cx, cy, r * 0.68, r * 0.22, -0.3, 0, Math.PI * 2);
     ctx.stroke();
   }
+}
+
+const TARGET_SYMBOL: Record<string, CenterSymbol["shape"]> = {
+  circle: "moon",
+  triangle: "triangle",
+  square: "planet",
+  hex: "star",
+  vortex: "vortex",
+};
+
+export function drawTargetSymbol(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  shape: string | undefined,
+  colour: string,
+): void {
+  drawSymbolGlyph(ctx, cx, cy, r, TARGET_SYMBOL[shape ?? "circle"] ?? "moon", colour, "#0f172a");
 }
 
 function drawPolygon(

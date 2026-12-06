@@ -24,8 +24,8 @@
     ],
     "robots": null,
     "center": {
-      "colour": "any",
-      "shape": "vortex"
+      "colour": "red",
+      "shape": "square"
     },
     "detected": {
       "corners": [
