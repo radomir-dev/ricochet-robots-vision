@@ -323,17 +323,10 @@
 
 .hb-robot.parked {
   opacity: 0.6;
-  animation: hb-blink 1.4s ease-in-out infinite;
 }
 
 .hb-robot.flash {
   animation: hb-flash 1.4s ease-out;
-}
-
-@keyframes hb-blink {
-  50% {
-    opacity: 0.25;
-  }
 }
 
 @keyframes hb-flash {
