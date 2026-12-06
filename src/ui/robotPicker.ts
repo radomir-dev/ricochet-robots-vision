@@ -135,6 +135,16 @@ export class RobotPicker {
     this.render();
   }
 
+  /** Walls on a printed quarter carry a small accent in that quarter's colour. */
+  private quarterAccent(): ((x: number, y: number) => string | null) | undefined {
+    if (!this.quarters?.length) return undefined;
+    return (x, y) => {
+      const slot = (y < SIZE / 2 ? 0 : 2) + (x < SIZE / 2 ? 0 : 1);
+      const quarter = this.quarters?.[slot];
+      return quarter ? ROBOT_COLORS_CSS[quarter.color] : null;
+    };
+  }
+
   private assignParking(): void {
     const used = new Set<string>();
     for (const colour of ROBOT_COLORS) {
@@ -244,9 +254,11 @@ export class RobotPicker {
     }
 
     if (this.board) {
+      const accent = this.showPhoto ? undefined : this.quarterAccent();
       drawWalls(ctx, this.board, cell, this.showPhoto ? "rgba(14, 165, 233, 0.85)" : "#334155", 0.18, {
         grid: grid ?? undefined,
         skipCenterCross: true,
+        accent,
       });
     }
     if (!this.showPhoto) {
