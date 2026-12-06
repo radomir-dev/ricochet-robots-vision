@@ -65,6 +65,7 @@ const removeInput = required<HTMLInputElement>("#remove");
 const verifiedInput = required<HTMLInputElement>("#verified");
 const coordsInput = required<HTMLInputElement>("#coords");
 const solverAnchor = required<HTMLAnchorElement>("#solver-link");
+const credit = required<HTMLParagraphElement>("#credit");
 const fileInput = required<HTMLInputElement>("#file-input");
 const pickPasteButton = required<HTMLButtonElement>("#pick-paste");
 const pickLinkButton = required<HTMLButtonElement>("#pick-link");
@@ -197,7 +198,7 @@ function show(index: number): void {
   picker = null;
   player.setSolution(null);
   playback.hidden = true;
-  solverAnchor.classList.add("absent");
+  credit.hidden = true;
   scan = null;
   robots = emptyRobots();
   armedColour = null;
@@ -416,7 +417,7 @@ async function resolve(): Promise<void> {
   setSolving(true);
   try {
     const result = await solveCached(scan, robots, target);
-    solverAnchor.classList.toggle("absent", !result.link);
+    credit.hidden = !result.link;
     if (result.link) solverAnchor.href = result.link;
     player.setSolution(result.solution ?? null);
     playback.hidden = !player.visible;

@@ -28,7 +28,6 @@
             Reset robots
           </button>
           <label class="toggle"><input id="verified" type="checkbox" /> Verified</label>
-          <a id="solver-link" class="solver-link absent" href="#" target="_blank" rel="noopener">Open in solver ↗</a>
           <button id="prev" type="button">← Prev <span id="prev-state" class="prefetch"></span></button>
           <span id="counter" class="counter">–</span>
           <button id="next" type="button"><span id="next-state" class="prefetch"></span> Next →</button>
@@ -58,6 +57,15 @@
             <span id="step-label" class="hint player-count">0 / 0</span>
             <ol id="steps" class="steps player-steps"></ol>
           </section>
+          <p id="credit" class="credit solver-credit" hidden>
+            Solution found with the algorithm by
+            <a href="https://kevincox.ca/" target="_blank" rel="noopener">Kevin Cox</a>. Check his solver
+            <a id="solver-link" href="#" target="_blank" rel="noopener"
+              >for this board<svg class="external" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M14 4h6v6M20 4l-8 8" />
+                <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg
+            ></a>
+          </p>
         </div>
       </section>
       <div id="symbol-popup" class="symbol-popup" hidden>

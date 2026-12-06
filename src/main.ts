@@ -44,6 +44,7 @@ const boardHost = required<HTMLDivElement>("#board");
 const boardStatus = required<HTMLParagraphElement>("#board-status");
 const showPhoto = required<HTMLInputElement>("#show-photo");
 const openSolver = required<HTMLAnchorElement>("#open-solver");
+const credit = required<HTMLParagraphElement>("#credit");
 const backButton = required<HTMLButtonElement>("#back");
 const playerHost = required<HTMLElement>("#player");
 const solving = required<HTMLSpanElement>(".spinner.solving");
@@ -277,7 +278,7 @@ function updateStatus(missing = false): void {
 function applySolution(solution: Solution | null): void {
   player.setSolution(solution);
   playerHost.hidden = !player.visible;
-  openSolver.classList.toggle("absent", !scan?.link);
+  credit.hidden = !scan?.link;
   if (scan?.link) openSolver.href = scan.link;
 }
 

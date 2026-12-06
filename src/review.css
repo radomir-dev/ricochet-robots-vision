@@ -361,13 +361,9 @@ main.review {
   }
 }
 
-.solver-link {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.solver-link:hover {
-  text-decoration: underline;
+.solver-credit {
+  margin: 10px 0 0;
+  line-height: 1.5;
 }
 
 body.marked-remove .canvas-box .html-board {

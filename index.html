@@ -36,7 +36,6 @@
         <div class="board-tools">
           <button id="back" type="button">‹</button>
           <label class="toggle"><input id="show-photo" type="checkbox" /> Show photo</label>
-          <a id="open-solver" class="solver-link absent" href="#" target="_blank" rel="noopener">Open in solver ↗</a>
         </div>
         <div class="board-wrap">
           <div id="board" class="board html-board"></div>
@@ -51,7 +50,15 @@
           <span class="player-count hint">0 / 0</span>
           <ol class="steps player-steps"></ol>
         </section>
-        <p class="credit">Solver by <a href="https://kevincox.ca/" target="_blank" rel="noopener">Kevin Cox</a></p>
+        <p id="credit" class="credit" hidden>
+          Solution found with the algorithm by
+          <a href="https://kevincox.ca/" target="_blank" rel="noopener">Kevin Cox</a>. Check his solver
+          <a id="open-solver" href="#" target="_blank" rel="noopener"
+            >for this board<svg class="external" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M14 4h6v6M20 4l-8 8" />
+              <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg
+          ></a>
+        </p>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>

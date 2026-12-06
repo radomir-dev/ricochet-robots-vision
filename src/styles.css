@@ -216,10 +216,6 @@ button.primary,
   min-height: 44px;
 }
 
-.solver-link.absent {
-  visibility: hidden;
-}
-
 .playback button {
   width: 42px;
   min-width: 42px;
@@ -377,6 +373,22 @@ button.primary,
 
 .credit a {
   color: var(--accent);
+  text-decoration: none;
+}
+
+.credit a:hover {
+  text-decoration: underline;
+}
+
+.credit .external {
+  width: 11px;
+  height: 11px;
+  margin-left: 2px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 @media (max-width: 420px) {
