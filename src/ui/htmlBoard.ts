@@ -330,7 +330,6 @@ export class HtmlBoard implements RobotSurface {
       return bar;
     };
 
-    const shift = (): string => "-50%";
     for (let row = 0; row <= SIZE; row++) {
       for (let x = 0; x < SIZE; x++) {
         if (row !== 0 && row !== SIZE && !(board.hWalls[row] & (1 << x))) continue;
@@ -341,7 +340,6 @@ export class HtmlBoard implements RobotSurface {
         bar.style.left = `${span.start}%`;
         bar.style.top = `${this.axis(row)}%`;
         bar.style.width = `${span.end - span.start}%`;
-        bar.style.transform = `translateY(${shift()})`;
         if (row === 0 || row === SIZE) bar.classList.add("hb-edge");
         layer.append(accent(bar, x, row, true));
       }
@@ -356,7 +354,6 @@ export class HtmlBoard implements RobotSurface {
         bar.style.left = `${this.axis(col)}%`;
         bar.style.top = `${span.start}%`;
         bar.style.height = `${span.end - span.start}%`;
-        bar.style.transform = `translateX(${shift()})`;
         if (col === 0 || col === SIZE) bar.classList.add("hb-edge");
         layer.append(accent(bar, col, y, false));
       }
