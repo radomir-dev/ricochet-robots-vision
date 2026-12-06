@@ -114,6 +114,7 @@ export function drawTargetShape(
   ctx.strokeStyle = "#0f172a";
   ctx.lineWidth = Math.max(1, r * 0.12);
   ctx.beginPath();
+  let hollow = false;
   switch (shape) {
     case "circle":
     case undefined:
@@ -129,20 +130,15 @@ export function drawTargetShape(
       ctx.closePath();
       break;
     case "hex":
-      for (let i = 0; i < 6; i++) {
-        const angle = (Math.PI / 3) * i - Math.PI / 2;
-        const px = cx + Math.cos(angle) * r;
-        const py = cy + Math.sin(angle) * r;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
+      hexPath(ctx, cx, cy, r, 1);
+      hexPath(ctx, cx, cy, r * 0.5, -1);
+      hollow = true;
       break;
     case "vortex":
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       break;
   }
-  ctx.fill();
+  ctx.fill(hollow ? "evenodd" : "nonzero");
   ctx.stroke();
   if (shape === "vortex") {
     ctx.strokeStyle = "#ddd8cd";
@@ -151,6 +147,19 @@ export function drawTargetShape(
     ctx.arc(cx, cy, r * 0.55, 0.4, Math.PI * 1.7);
     ctx.stroke();
   }
+}
+
+/** Six-sided contour; direction -1 winds the other way so even-odd fill leaves a hole. */
+function hexPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, direction: 1 | -1): void {
+  for (let i = 0; i < 6; i++) {
+    const step = direction === 1 ? i : 5 - i;
+    const angle = (Math.PI / 3) * step - Math.PI / 2;
+    const px = cx + Math.cos(angle) * r;
+    const py = cy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
 }
 
 export type TargetMap = Record<string, [number, number]>;
