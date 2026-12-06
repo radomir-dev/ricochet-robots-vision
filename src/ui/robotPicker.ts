@@ -275,9 +275,9 @@ export class RobotPicker {
     ctx.globalAlpha = 1;
 
     if (this.quarters) {
-      const blockSize = block.x1 - block.x0;
-      const thick = blockSize * 0.11;
-      const long = blockSize * 0.32;
+      const size = block.x1 - block.x0;
+      const thick = size * 0.11;
+      const long = size * 0.32;
       const cx = (block.x0 + block.x1) / 2;
       const cy = (block.y0 + block.y1) / 2;
       const sides = [
