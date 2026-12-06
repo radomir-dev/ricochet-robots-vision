@@ -56,21 +56,21 @@
   --stripe-angle: 45deg;
   position: absolute;
   box-sizing: border-box;
-  border: 1px solid #33342f;
-  background-color: #b9b6ae;
+  border: 1px solid #6b6c65;
+  background-color: #dbd8d1;
   background-image:
-    repeating-linear-gradient(var(--stripe-angle), #8b8c87 0 17%, #cbc8bb 17% 34%), linear-gradient(#d2d0ca, #d2d0ca),
-    linear-gradient(#ecebe6, #ecebe6), linear-gradient(#a5a6a0, #a5a6a0), linear-gradient(#6d6e68, #6d6e68),
-    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
-    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
-    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
-    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
-    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
-    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
-    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
-    radial-gradient(circle closest-side, #ddd9d0 0 62%, #55564f 63% 100%),
+    repeating-linear-gradient(var(--stripe-angle), #b8b8b2 0 17%, #e8e5de 17% 34%), linear-gradient(#eeece6, #eeece6),
+    linear-gradient(#faf9f6, #faf9f6), linear-gradient(#d4d2cb, #d4d2cb), linear-gradient(#c4c1ba, #c4c1ba),
+    radial-gradient(circle closest-side, #f6f4ef 0 62%, #a8a59d 63% 100%),
+    radial-gradient(circle closest-side, #f6f4ef 0 62%, #a8a59d 63% 100%),
+    radial-gradient(circle closest-side, #f6f4ef 0 62%, #a8a59d 63% 100%),
+    radial-gradient(circle closest-side, #f6f4ef 0 62%, #a8a59d 63% 100%),
+    radial-gradient(circle closest-side, #f6f4ef 0 62%, #a8a59d 63% 100%),
+    radial-gradient(circle closest-side, #f6f4ef 0 62%, #a8a59d 63% 100%),
+    radial-gradient(circle closest-side, #f6f4ef 0 62%, #a8a59d 63% 100%),
+    radial-gradient(circle closest-side, #f6f4ef 0 62%, #a8a59d 63% 100%),
     repeating-linear-gradient(0deg, rgb(255 255 255 / 3%) 0 1px, rgb(0 0 0 / 3%) 1px 2px),
-    linear-gradient(135deg, #c2beb5 0%, #aeaaa1 100%);
+    linear-gradient(135deg, #e4e1da 0%, #d5d2ca 100%);
   background-size:
     34% 34%,
     68% 68%,
