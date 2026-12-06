@@ -22,6 +22,11 @@ export interface RobotSurface {
 }
 
 const ROBOT_ORDER: RobotColor[] = ["black", "red", "green", "yellow", "blue"];
+const PULSE_LEAD = 520;
+
+function reducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 const ARROWS: Record<string, string> = { N: "↑", E: "→", S: "↓", W: "←" };
 
 function element<T extends Element>(root: ParentNode, selector: string): T {
@@ -180,12 +185,14 @@ export class SolutionPlayer {
     this.commit(to);
   }
 
-  private animateStep(index: number, token: number): Promise<void> {
+  private async animateStep(index: number, token: number): Promise<void> {
     const step = this.steps[index - 1];
     const colour = ROBOT_ORDER[step.robot];
     if (colour !== this.lastColour) {
       this.lastColour = colour;
       this.surface.pulse(colour);
+      // The piece waits for its pulse to land, so the eye has time to find it.
+      if (!(await this.wait(reducedMotion() ? 0 : PULSE_LEAD, token))) return;
     }
     const before = this.positions(index - 1);
     const after = this.positions(index);
@@ -195,12 +202,12 @@ export class SolutionPlayer {
 
     if (!start || !path) {
       this.surface.setRobotsOnly(after, false);
-      return Promise.resolve();
+      return;
     }
 
     const segments = path.length - 1;
     const duration = Math.max(220, 90 * segments);
-    return new Promise((done) => {
+    return new Promise<void>((done) => {
       const started = performance.now();
       const frame = (now: number): void => {
         if (token !== this.token) return done();
@@ -218,6 +225,18 @@ export class SolutionPlayer {
         done();
       };
       this.animation = requestAnimationFrame(frame);
+    });
+  }
+
+  private wait(ms: number, token: number): Promise<boolean> {
+    return new Promise((done) => {
+      const started = performance.now();
+      const tick = (now: number): void => {
+        if (token !== this.token) return done(false);
+        if (now - started >= ms) return done(true);
+        this.animation = requestAnimationFrame(tick);
+      };
+      this.animation = requestAnimationFrame(tick);
     });
   }
 
