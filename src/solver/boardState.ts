@@ -33,6 +33,14 @@ const STEPS: readonly Cell[] = [
   { x: -1, y: 0 },
 ];
 
+export function isCellTaken(robots: Board["robots"], except: RobotColor | null, cell: Cell): boolean {
+  return ROBOT_COLORS.some((colour) => {
+    if (colour === except) return false;
+    const position = robots[colour];
+    return position !== null && position.x === cell.x && position.y === cell.y;
+  });
+}
+
 export function createBoard(): Board {
   return {
     hWalls: new Uint16Array(SIZE + 1),

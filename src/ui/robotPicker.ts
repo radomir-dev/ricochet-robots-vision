@@ -1,4 +1,4 @@
-import { ROBOT_COLORS, SIZE, type Board, type Cell, type RobotColor } from "../solver/boardState";
+import { ROBOT_COLORS, SIZE, isCellTaken, type Board, type Cell, type RobotColor } from "../solver/boardState";
 import { ROBOT_COLORS_CSS } from "./boardPreview";
 import type { CenterSymbol } from "../cv/centerSymbol";
 import type { Quarter } from "../cv/quarters";
@@ -351,6 +351,7 @@ export class RobotPicker {
     const x = Math.min(SIZE - 1, Math.max(0, Math.floor(point.x / cell)));
     const y = Math.min(SIZE - 1, Math.max(0, Math.floor(point.y / cell)));
     if ((x === 7 || x === 8) && (y === 7 || y === 8)) return;
+    if (isCellTaken(this.robots, this.drag, { x, y })) return;
     this.robots[this.drag] = { x, y };
     this.render();
   }
