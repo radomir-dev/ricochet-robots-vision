@@ -21,6 +21,7 @@
     "doctor": "node scripts/doctor.mjs",
     "dedupe": "tsx tools/dedupe.ts",
     "robot-eval": "tsx tools/robot-eval.ts",
+    "detect": "tsx tools/detect.ts",
     "prepare": "lefthook install"
   },
   "devDependencies": {
