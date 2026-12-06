@@ -66,16 +66,16 @@ export async function saveUpload(name: string, body: Buffer): Promise<void> {
 
 export async function deleteSample(file: string): Promise<boolean> {
   if (!isImageName(file)) return false;
-  let removed = false;
-  for (const target of [samplePath(file), uploadPath(file)]) {
-    if (
-      await unlink(target).then(
-        () => true,
-        () => false,
-      )
+  const removed = (
+    await Promise.all(
+      [samplePath(file), uploadPath(file)].map((target) =>
+        unlink(target).then(
+          () => true,
+          () => false,
+        ),
+      ),
     )
-      removed = true;
-  }
+  ).some(Boolean);
   await dropNote(file);
   await dropManifestEntry(file);
   return removed;
