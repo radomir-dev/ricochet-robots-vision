@@ -183,6 +183,8 @@ toBoardButton.addEventListener("click", async () => {
     scan.targets.map((target) => ({ ...target, shape: target.label.split(" ")[1] })),
     true,
   );
+  const target = scan.targets[scan.chosen];
+  view.setTarget(target?.cell ?? null, target?.colour ?? "any");
   photoStep.hidden = true;
   boardStep.hidden = false;
   hint.textContent = "Drag a robot to fix it, then play the route.";
