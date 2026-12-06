@@ -334,7 +334,8 @@ async function rescan(corners?: Point[] | null): Promise<void> {
 
 async function paint(): Promise<void> {
   if (!scan) return;
-  const lost = !scan.autoCorners && !manualCorners;
+  // An older API does not send autoCorners at all; only an explicit null means "not found".
+  const lost = scan.autoCorners === null && !manualCorners;
   boardMissing.hidden = !lost;
   htmlBoardRoot.hidden = lost;
   if (lost) {
