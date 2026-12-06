@@ -11,6 +11,16 @@ type Robots = Board["robots"];
 
 const WALL_PLATE = "#5b6169";
 
+const RIM = 4;
+
+function bordersCentre(x: number, y: number, horizontal: boolean): boolean {
+  return horizontal ? y >= 7 && y <= 9 && x >= 7 && x <= 8 : x >= 7 && x <= 9 && y >= 7 && y <= 8;
+}
+
+function outerPercent(value: number): number {
+  return RIM + (value * (100 - 2 * RIM)) / 100;
+}
+
 interface TargetMark {
   cell: { x: number; y: number };
   colour: RobotColor | "any";
@@ -47,6 +57,7 @@ export class HtmlBoard implements RobotSurface {
   private parked = {} as Record<RobotColor, Cell>;
   private width = 1;
   private height = 1;
+  private field: HTMLElement | null = null;
   private drag: { colour: RobotColor; from: Cell; moved: boolean; token: HTMLElement; parked: boolean } | null = null;
   private centreDown = false;
   private readonly layers = {
@@ -114,6 +125,7 @@ export class HtmlBoard implements RobotSurface {
     this.robots = { red: null, yellow: null, black: null, green: null, blue: null };
     this.parked = {} as Record<RobotColor, Cell>;
     this.board = null;
+    this.field = null;
     this.root.replaceChildren();
   }
 
@@ -160,7 +172,7 @@ export class HtmlBoard implements RobotSurface {
   }
 
   cellFromClient(clientX: number, clientY: number): Cell | null {
-    const rect = this.root.getBoundingClientRect();
+    const rect = this.fieldRect();
     const x = (clientX - rect.left) / rect.width;
     const y = (clientY - rect.top) / rect.height;
     if (x < 0 || y < 0 || x >= 1 || y >= 1) return null;
@@ -213,11 +225,16 @@ export class HtmlBoard implements RobotSurface {
 
   private build(photo: string): void {
     this.root.replaceChildren();
+    this.root.style.setProperty("--rim", `${RIM}%`);
+    const field = document.createElement("div");
+    field.className = "hb-field";
+    this.root.append(field);
+    this.field = field;
     const layer = (name: string, className: string): HTMLElement => {
       const div = document.createElement("div");
       div.className = className;
       div.dataset.layer = name;
-      this.root.append(div);
+      field.append(div);
       return div;
     };
     const photoLayer = layer(this.layers.photo, "hb-layer hb-photo");
@@ -232,11 +249,14 @@ export class HtmlBoard implements RobotSurface {
       this.layers.centres,
       this.layers.targets,
       this.layers.frame,
-      this.layers.coords,
       this.layers.robots,
     ]) {
       layer(name, `hb-layer ${name}`);
     }
+    const coords = document.createElement("div");
+    coords.className = `hb-layer ${this.layers.coords}`;
+    coords.dataset.layer = this.layers.coords;
+    this.root.append(coords);
   }
 
   private layer(name: string): HTMLElement | null {
@@ -268,6 +288,10 @@ export class HtmlBoard implements RobotSurface {
     const top = this.axis(cell.y, false);
     const bottom = this.axis(cell.y + 1, false);
     return { left, top, width: right - left, height: bottom - top };
+  }
+
+  private fieldRect(): DOMRect {
+    return (this.field ?? this.root).getBoundingClientRect();
   }
 
   private renderPhoto(): void {
@@ -311,12 +335,12 @@ export class HtmlBoard implements RobotSurface {
     if (!layer || !this.board) return;
     layer.replaceChildren();
     const board = this.board;
-    const bordersCentre = (x: number, y: number, horizontal: boolean): boolean =>
-      horizontal ? y >= 7 && y <= 9 && x >= 7 && x <= 8 : x >= 7 && x <= 9 && y >= 7 && y <= 8;
     const accent = (bar: HTMLElement, x: number, y: number, horizontal: boolean): HTMLElement => {
-      if (bordersCentre(x, y, horizontal) && keepsCentreAccent({ horizontal, x, y })) {
-        bar.style.setProperty("--accent", this.accentAt(Math.min(x, 8), Math.min(y, 8)));
-      }
+      const colour =
+        bordersCentre(x, y, horizontal) && keepsCentreAccent({ horizontal, x, y })
+          ? this.accentAt(Math.min(x, 8), Math.min(y, 8))
+          : WALL_PLATE;
+      bar.style.setProperty("--accent", colour);
       return bar;
     };
 
@@ -442,12 +466,12 @@ export class HtmlBoard implements RobotSurface {
       const top = document.createElement("span");
       top.className = "hb-coord hb-coord-x";
       top.textContent = String(i);
-      top.style.left = `${(this.axis(i, true) + this.axis(i + 1, true)) / 2}%`;
+      top.style.left = `${outerPercent((this.axis(i, true) + this.axis(i + 1, true)) / 2)}%`;
       layer.append(top);
       const side = document.createElement("span");
       side.className = "hb-coord hb-coord-y";
       side.textContent = String(i);
-      side.style.top = `${(this.axis(i, false) + this.axis(i + 1, false)) / 2}%`;
+      side.style.top = `${outerPercent((this.axis(i, false) + this.axis(i + 1, false)) / 2)}%`;
       layer.append(side);
     }
   }
@@ -477,7 +501,7 @@ export class HtmlBoard implements RobotSurface {
     const t = moving ? moving.t : 0;
     const left = from.left + from.width / 2 + (to.left + to.width / 2 - (from.left + from.width / 2)) * t;
     const top = from.top + from.height / 2 + (to.top + to.height / 2 - (from.top + from.height / 2)) * t;
-    const px = (this.root.clientWidth / SIZE) * 0.64;
+    const px = ((this.field?.clientWidth ?? this.root.clientWidth) / SIZE) * 0.64;
     token.style.left = `${left}%`;
     token.style.top = `${top}%`;
     token.style.width = `${px}px`;
@@ -519,7 +543,7 @@ export class HtmlBoard implements RobotSurface {
   }
 
   private centreCellAt(clientX: number, clientY: number): boolean {
-    const rect = this.root.getBoundingClientRect();
+    const rect = this.fieldRect();
     const x = Math.floor(((clientX - rect.left) / rect.width) * SIZE);
     const y = Math.floor(((clientY - rect.top) / rect.height) * SIZE);
     return (x === 7 || x === 8) && (y === 7 || y === 8);
