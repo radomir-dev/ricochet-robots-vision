@@ -493,11 +493,17 @@ export class HtmlBoard implements RobotSurface {
     frame.style.top = `${rect.top}%`;
     frame.style.width = `${rect.width}%`;
     frame.style.height = `${rect.height}%`;
-    frame.style.setProperty(
-      "--frame-colour",
-      this.target.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[this.target.colour],
-    );
-    layer.append(frame);
+    const colour = this.target.colour === "any" ? "#f472b6" : ROBOT_COLORS_CSS[this.target.colour];
+    frame.style.setProperty("--frame-colour", colour);
+
+    const halo = document.createElement("div");
+    halo.className = "hb-target-halo";
+    halo.style.left = `${rect.left}%`;
+    halo.style.top = `${rect.top}%`;
+    halo.style.width = `${rect.width}%`;
+    halo.style.height = `${rect.height}%`;
+    halo.style.setProperty("--frame-colour", colour);
+    layer.append(frame, halo);
   }
 
   private renderCoords(): void {
