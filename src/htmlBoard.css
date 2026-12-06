@@ -4,8 +4,7 @@
   aspect-ratio: 1;
   border-radius: 10px;
   overflow: hidden;
-  background: linear-gradient(160deg, #3a4046, #1c1f23 60%, #15171a);
-  box-shadow: inset 0 0 0 1px #0f172a;
+  background: transparent;
   touch-action: none;
   user-select: none;
 }
