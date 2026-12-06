@@ -321,10 +321,6 @@
   cursor: grab;
 }
 
-.hb-robot.parked {
-  opacity: 0.6;
-}
-
 .hb-robot.flash {
   animation: hb-flash 1.4s ease-out;
 }
