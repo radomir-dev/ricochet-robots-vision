@@ -282,7 +282,7 @@ export class HtmlBoard implements RobotSurface {
       for (let y = 0; y < SIZE; y++) {
         for (let x = 0; x < SIZE; x++) {
           const cell = document.createElement("div");
-          cell.className = "hb-cell";
+          cell.className = (x + y) % 2 === 1 ? "hb-cell alt" : "hb-cell";
           cell.dataset.quadrant = this.quarterOf(x, y) ?? "";
           this.positionCell(cell, { x, y });
           layer.append(cell);
