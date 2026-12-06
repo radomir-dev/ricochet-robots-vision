@@ -800,7 +800,9 @@ function renderTray(): void {
     chip.type = "button";
     chip.className = `robot-chip ${placed ? "placed" : "missing"}`;
     if (armedColour === colour) chip.classList.add("armed");
-    chip.title = placed ? "Click to remove, drag to move" : "Drag onto the board, or click then click a cell";
+    chip.title = placed
+      ? "Click to flash it on the board, right-click to remove"
+      : "Drag onto the board, or click then click a cell";
 
     const dot = document.createElement("span");
     dot.className = "dot";
@@ -809,15 +811,21 @@ function renderTray(): void {
 
     chip.addEventListener("click", () => {
       if (placed) {
-        robotPicker.remove(colour);
-        robots = robotPicker.getRobots();
-        armedColour = null;
-        renderTray();
-        commitRobots();
+        robotPicker.highlight(colour);
         return;
       }
       armedColour = armedColour === colour ? null : colour;
       renderTray();
+    });
+
+    chip.addEventListener("contextmenu", (event) => {
+      if (!placed) return;
+      event.preventDefault();
+      robotPicker.remove(colour);
+      robots = robotPicker.getRobots();
+      armedColour = null;
+      renderTray();
+      commitRobots();
     });
 
     chip.addEventListener("pointerdown", (event) => {

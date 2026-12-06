@@ -22,6 +22,7 @@ export class RobotPicker {
   private pulse = 0;
   private moving: { colour: RobotColor; from: Cell; to: Cell; t: number } | null = null;
   private pulseTimer: number | null = null;
+  private highlighted: { colour: RobotColor; ticks: number } | null = null;
   private quarters: readonly Quarter[] | null = null;
   private showPhoto = true;
   private showParked = true;
@@ -78,6 +79,12 @@ export class RobotPicker {
     this.animate();
     this.render();
     return true;
+  }
+
+  highlight(colour: RobotColor): void {
+    this.highlighted = { colour, ticks: 18 };
+    this.animate();
+    this.render();
   }
 
   remove(colour: RobotColor): void {
@@ -163,9 +170,10 @@ export class RobotPicker {
       this.pulseTimer = null;
     }
     const missingParked = this.showParked && ROBOT_COLORS.some((colour) => this.robots[colour] === null);
-    if (!this.target && !missingParked) return;
+    if (!this.target && !missingParked && !this.highlighted) return;
     this.pulseTimer = window.setInterval(() => {
       this.pulse = (this.pulse + 1) % 20;
+      if (this.highlighted && --this.highlighted.ticks <= 0) this.highlighted = null;
       this.render();
     }, 90);
   }
@@ -314,6 +322,16 @@ export class RobotPicker {
       ctx.setLineDash(placed ? [] : [cell * 0.12, cell * 0.1]);
       ctx.stroke();
       ctx.setLineDash([]);
+      if (this.highlighted?.colour === color && placed) {
+        const progress = 1 - this.highlighted.ticks / 18;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, cell * (0.36 + 0.3 * progress), 0, Math.PI * 2);
+        ctx.globalAlpha = 0.9 - 0.7 * progress;
+        ctx.lineWidth = Math.max(3, cell * 0.06);
+        ctx.strokeStyle = "#f8fafc";
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
       if (!placed) {
         ctx.beginPath();
         ctx.arc(center.x, center.y, cell * (0.42 + 0.08 * beat), 0, Math.PI * 2);

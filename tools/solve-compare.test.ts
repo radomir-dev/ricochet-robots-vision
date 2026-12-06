@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { describe, it } from "vitest";
@@ -22,6 +22,15 @@ class FakeImageData {
 
 const ROOT = process.cwd();
 const WORK = 1000;
+const SAMPLE_DIRS = [path.join(ROOT, "samples/board-games"), path.join(ROOT, "samples/custom")];
+
+function samplePath(file: string): string | null {
+  for (const dir of SAMPLE_DIRS) {
+    const candidate = path.join(dir, file);
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
 
 describe("compare", () => {
   it("writes our length and the reference link for each sample", async () => {
@@ -35,7 +44,8 @@ describe("compare", () => {
     for (const file of files) {
       const note = notes[file];
       if (!note.corners) continue;
-      const filePath = path.join(ROOT, "samples/board-games", file);
+      const filePath = samplePath(file);
+      if (!filePath) continue;
       // oxlint-disable-next-line no-await-in-loop
       const { data, info } = await sharp(filePath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       const image = {
