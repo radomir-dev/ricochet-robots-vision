@@ -589,7 +589,7 @@ export class HtmlBoard implements RobotSurface {
     token.draggable = false;
     token.alt = "";
     token.src = placed ? robotTokenDataUrl(fill) : robotPlateDataUrl(fill);
-    token.style.setProperty("--tilt", `${tokenTiltFor(colour)}deg`);
+    token.style.setProperty("--tilt", placed ? `${tokenTiltFor(colour)}deg` : "0deg");
   }
 
   private positionRobot(token: HTMLElement, colour: RobotColor, fallback: Cell, scale = ROBOT_SCALE): void {
