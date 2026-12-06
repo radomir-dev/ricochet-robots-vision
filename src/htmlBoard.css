@@ -353,6 +353,14 @@
   }
 }
 
-.hb-walls.photo .hb-wall:not(.hb-edge) {
+/* In photo view the walls become a translucent overlay, so a missed or extra wall shows up. */
+.hb-walls.photo .hb-wall {
+  border-color: rgb(180 224 255 / 75%);
+  background-color: rgb(86 170 255 / 45%);
+  background-image: none;
+  box-shadow: 0 0 0 1px rgb(70 150 240 / 35%);
+}
+
+.hb-walls.photo .hb-wall::after {
   display: none;
 }
